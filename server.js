@@ -11,7 +11,6 @@ const io = new Server(server);
 app.use(express.static(path.join(__dirname, 'public')));
 
 let waitingUser = null;
-let onlineCount = 0;
 
 const strikes = new Map();
 const tempBanned = new Map();
@@ -20,6 +19,8 @@ const recentLogs = new Map();
 const TEMP_BAN_MS = 10 * 60 * 1000;
 const STRIKE_LIMIT = 3;
 const MSG_COOLDOWN_MS = 700;
+
+const getOnlineCount = () => io.engine.clientsCount || 0;
 
 const getClientKey = (socket) => {
   const fwd = socket.handshake.headers['x-forwarded-for'];
@@ -31,16 +32,19 @@ const getClientKey = (socket) => {
 
 const cleanText = (t) => t
   .replace(/(https?:\/\/[^\s]+|www\.[^\s]+)/gi, '[link hidden]')
-  .replace(/(\+?88)?01[3-9]\d{8}/g, '[phone hidden]');
+  .replace(/(\+?88)?[\s-]?01[3-9][\s-]?\d{2,4}[\s-]?\d{4,6}/g, '[phone hidden]');
 
-const unpair = (socket) => {
+const unpair = (socket, notifySelf = false) => {
   if (waitingUser && waitingUser.id === socket.id) waitingUser = null;
   if (socket.partner) {
     const p = socket.partner;
     p.partner = null;
-    p.emit('partner_left');
     socket.partner = null;
+    p.emit('partner_left');
+    if (notifySelf) socket.emit('partner_left');
+    return true;
   }
+  return false;
 };
 
 const isBanned = (socket) => {
@@ -71,24 +75,24 @@ const addStrike = (socket, reason) => {
       message: 'Repeated rule violations. Chat paused for 10 minutes.'
     });
     unpair(socket);
-    return;
+    return true; // banned
   }
   socket.emit('moderation_notice', {
     type: 'strike',
     message: `Warning (${n}/${STRIKE_LIMIT}): ${reason}`
   });
+  return false;
 };
 
 io.on('connection', (socket) => {
-  onlineCount++;
-  io.emit('online_count', onlineCount);
+  io.emit('online_count', getOnlineCount());
   socket.lastMsgAt = 0;
   recentLogs.set(socket.id, []);
 
   socket.on('find_partner', () => {
     if (isBanned(socket)) return;
     unpair(socket);
-    if (waitingUser && waitingUser.id !== socket.id) {
+    if (waitingUser && waitingUser.id !== socket.id && waitingUser.connected) {
       const p = waitingUser;
       waitingUser = null;
       socket.partner = p;
@@ -129,6 +133,7 @@ io.on('connection', (socket) => {
     const logs = recentLogs.get(socket.id) || [];
     logs.push({ t: now, text });
     recentLogs.set(socket.id, logs.slice(-8));
+    socket.emit('message_sent', text);
     socket.partner.emit('message', text);
   });
 
@@ -136,9 +141,14 @@ io.on('connection', (socket) => {
     const p = socket.partner;
     if (!p) return;
     console.log('[REPORT]', { at: new Date().toISOString(), reason: String(reason || 'Abuse').slice(0, 80) });
-    addStrike(p, 'Reported by chat partner.');
-    unpair(socket);
-    socket.emit('partner_left');
+    const wasBanned = addStrike(p, 'Reported by chat partner.');
+    if (!wasBanned) {
+      unpair(socket, true);
+    }
+    socket.emit('moderation_notice', {
+      type: 'info',
+      message: 'Partner reported. Tap Next to start a new chat.'
+    });
   });
 
   socket.on('typing', () => socket.partner && socket.partner.emit('typing'));
@@ -146,10 +156,9 @@ io.on('connection', (socket) => {
   socket.on('end_chat', () => unpair(socket));
 
   socket.on('disconnect', () => {
-    onlineCount = Math.max(0, onlineCount - 1);
-    io.emit('online_count', onlineCount);
     recentLogs.delete(socket.id);
     unpair(socket);
+    setImmediate(() => io.emit('online_count', getOnlineCount()));
   });
 });
 

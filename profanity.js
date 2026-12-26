@@ -54,7 +54,7 @@ const hasProfanity = (text) => {
   );
 
   // Safe words that look similar
-  const safe = joined.replace(/(?<=^|\s)maggi(?=\s|$)/g, ' ');
+  const safe = joined.replace(/(?<=^|\s)(maggi|ball)(?=\s|$)/g, ' ');
   const compactSafe = collapseRepeats(safe.replace(/\s+/g, ''));
 
   for (const item of PREPARED_ANYWHERE) {
