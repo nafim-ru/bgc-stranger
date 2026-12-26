@@ -143,9 +143,25 @@ io.on('connection', (socket) => {
     logs.push({ t: now, text });
     recentLogs.set(socket.id, logs.slice(-8));
 
+    let senderReplyTo = null;
+    let partnerReplyTo = null;
+    if (payload && payload.replyTo && typeof payload.replyTo === 'object') {
+      const rId = typeof payload.replyTo.id === 'string' && payload.replyTo.id.length <= 40
+        ? payload.replyTo.id
+        : null;
+      const rText = typeof payload.replyTo.text === 'string'
+        ? cleanText(payload.replyTo.text.trim().slice(0, 120))
+        : '';
+      const rSender = payload.replyTo.sender === 'me' ? 'me' : 'stranger';
+      if (rId && rText) {
+        senderReplyTo = { id: rId, sender: rSender, text: rText };
+        partnerReplyTo = { id: rId, sender: rSender === 'me' ? 'stranger' : 'me', text: rText };
+      }
+    }
+
     // Confirm delivered to sender (single tick) and send to partner
-    socket.emit('message_sent', { id: msgId, text });
-    socket.partner.emit('message', { id: msgId, text });
+    socket.emit('message_sent', { id: msgId, text, replyTo: senderReplyTo });
+    socket.partner.emit('message', { id: msgId, text, replyTo: partnerReplyTo });
   });
 
   socket.on('mark_seen', (payload) => {
