@@ -345,6 +345,27 @@
       max-width: 90%;
     }
 
+    .msg-meta {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-top: 3px;
+      line-height: 1;
+    }
+
+    .tick {
+      font-size: 0.72rem;
+      letter-spacing: -2px;
+      color: rgba(255, 255, 255, 0.72);
+      padding-right: 2px;
+      user-select: none;
+    }
+
+    .tick.seen {
+      color: #7dd3fc;
+      text-shadow: 0 0 6px rgba(125, 211, 252, 0.45);
+    }
+
     .warn {
       align-self: center;
       font-size: 0.78rem;
@@ -591,20 +612,49 @@
     const confirmStart = document.getElementById('confirmStart');
     let typingTimeout;
     let isMatched = false;
+    let msgSeq = 0;
+    let unseenIds = [];
 
-    function addMsg(text, cls) {
+    function addMsg(text, cls, msgId = null) {
       const div = document.createElement('div');
       div.className = 'msg ' + cls;
-      div.textContent = text;
+
+      const body = document.createElement('span');
+      body.textContent = text;
+      div.appendChild(body);
+
+      if (cls === 'me' && msgId) {
+        div.dataset.msgId = msgId;
+        const meta = document.createElement('div');
+        meta.className = 'msg-meta';
+        const tick = document.createElement('span');
+        tick.className = 'tick';
+        tick.textContent = '✓';
+        tick.title = 'Delivered';
+        meta.appendChild(tick);
+        div.appendChild(meta);
+      }
+
       messagesEl.appendChild(div);
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
+
+    function flushSeenReceipts() {
+      if (!isMatched || !socket.connected || unseenIds.length === 0) return;
+      if (document.visibilityState !== 'visible') return;
+      socket.emit('mark_seen', { ids: unseenIds });
+      unseenIds = [];
+    }
+
+    document.addEventListener('visibilitychange', flushSeenReceipts);
+    window.addEventListener('focus', flushSeenReceipts);
 
     function setChatEnabled(enabled) {
       isMatched = enabled;
       msgInput.disabled = !enabled;
       sendBtn.disabled = !enabled;
       reportBtn.disabled = !enabled;
+      if (!enabled) unseenIds = [];
     }
 
     function clearTyping() {
@@ -684,18 +734,43 @@
       statusEl.textContent = 'Connected to Stranger';
       messagesEl.innerHTML = '';
       clearTyping();
+      unseenIds = [];
       addMsg('Connected! Say hi to a fellow BGC student 👋', 'system');
       setChatEnabled(true);
       msgInput.focus();
     });
 
-    socket.on('message_sent', (text) => {
-      addMsg(text, 'me');
+    socket.on('message_sent', (payload) => {
+      const id = typeof payload === 'object' && payload ? payload.id : null;
+      const text = typeof payload === 'string' ? payload : (payload && payload.text) || '';
+      if (!text) return;
+      addMsg(text, 'me', id);
     });
 
-    socket.on('message', (text) => {
+    socket.on('message', (payload) => {
       typingEl.textContent = '';
+      const id = typeof payload === 'object' && payload ? payload.id : null;
+      const text = typeof payload === 'string' ? payload : (payload && payload.text) || '';
+      if (!text) return;
       addMsg(text, 'stranger');
+      if (id) {
+        unseenIds.push(id);
+        flushSeenReceipts();
+      }
+    });
+
+    socket.on('messages_seen', (payload) => {
+      if (!payload || !Array.isArray(payload.ids)) return;
+      for (const id of payload.ids) {
+        const bubble = messagesEl.querySelector(`.msg.me[data-msg-id="${CSS.escape(id)}"]`);
+        if (!bubble) continue;
+        const tick = bubble.querySelector('.tick');
+        if (tick) {
+          tick.textContent = '✓✓';
+          tick.classList.add('seen');
+          tick.title = 'Seen';
+        }
+      }
     });
 
     socket.on('moderation_notice', (data) => {
@@ -722,7 +797,8 @@
     function sendMessage() {
       const text = msgInput.value.trim();
       if (!text || !isMatched || !socket.connected) return;
-      socket.emit('message', text);
+      const id = Date.now().toString(36) + '-' + (++msgSeq);
+      socket.emit('message', { id, text });
       msgInput.value = '';
       clearTimeout(typingTimeout);
       socket.emit('stop_typing');
