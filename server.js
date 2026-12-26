@@ -58,7 +58,7 @@ const isBanned = (socket) => {
   const minsLeft = Math.ceil((until - Date.now()) / 60000);
   socket.emit('moderation_notice', {
     type: 'temp_ban',
-    message: `Chat paused. Try again in ~${minsLeft} min.`
+    message: `⚠️ Chat paused. Try again in ~${minsLeft} min.`
   });
   return true;
 };
@@ -72,14 +72,14 @@ const addStrike = (socket, reason) => {
     strikes.set(k, 0);
     socket.emit('moderation_notice', {
       type: 'temp_ban',
-      message: 'Repeated rule violations. Chat paused for 10 minutes.'
+      message: '⛔ Repeated rule violations. Chat paused for 10 minutes.'
     });
     unpair(socket);
-    return true; // banned
+    return true;
   }
   socket.emit('moderation_notice', {
     type: 'strike',
-    message: `Warning (${n}/${STRIKE_LIMIT}): ${reason}`
+    message: `⚠️ Warning (${n}/${STRIKE_LIMIT}): ${reason}`
   });
   return false;
 };
@@ -105,8 +105,17 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('message', (msg) => {
-    if (isBanned(socket) || !socket.partner || typeof msg !== 'string') return;
+  socket.on('message', (payload) => {
+    if (isBanned(socket) || !socket.partner) return;
+    const rawMsg = typeof payload === 'string'
+      ? payload
+      : (payload && typeof payload.text === 'string' ? payload.text : '');
+    const msgId = (payload && typeof payload.id === 'string' && payload.id.length <= 40)
+      ? payload.id
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+    if (!rawMsg) return;
+
     const now = Date.now();
     if (now - socket.lastMsgAt < MSG_COOLDOWN_MS) {
       socket.emit('moderation_notice', { type: 'rate_limit', message: 'Slow down a bit.' });
@@ -114,7 +123,7 @@ io.on('connection', (socket) => {
     }
     socket.lastMsgAt = now;
 
-    const text = cleanText(msg.trim().slice(0, 500));
+    const text = cleanText(rawMsg.trim().slice(0, 500));
     if (!text) return;
 
     let blocked = false;
@@ -133,8 +142,19 @@ io.on('connection', (socket) => {
     const logs = recentLogs.get(socket.id) || [];
     logs.push({ t: now, text });
     recentLogs.set(socket.id, logs.slice(-8));
-    socket.emit('message_sent', text);
-    socket.partner.emit('message', text);
+
+    // Confirm delivered to sender (single tick) and send to partner
+    socket.emit('message_sent', { id: msgId, text });
+    socket.partner.emit('message', { id: msgId, text });
+  });
+
+  socket.on('mark_seen', (payload) => {
+    if (!socket.partner || !payload || !Array.isArray(payload.ids)) return;
+    const ids = payload.ids
+      .filter((id) => typeof id === 'string' && id.length <= 40)
+      .slice(0, 50);
+    if (ids.length === 0) return;
+    socket.partner.emit('messages_seen', { ids });
   });
 
   socket.on('report_partner', (reason) => {
