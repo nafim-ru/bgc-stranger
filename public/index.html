@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>BGC Stranger — Bakalia Government College</title>
   <meta name="google-site-verification" content="1Hh7KlVde4Qesh4TmuMsphBsixUGx42IMdxQsLhWXDw" />
-  <link rel="icon" type="image/png" href="/logo.png" />
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
       --bg: #070b14;
@@ -26,7 +27,7 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-family: 'Inter', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -251,7 +252,7 @@
       flex: 1;
       display: none;
       flex-direction: column;
-      height: calc(100dvh - 65px);
+      min-height: 0;
     }
 
     .chat-bar {
@@ -279,6 +280,11 @@
       font-size: 0.74rem;
       font-weight: 600;
       cursor: pointer;
+    }
+
+    .mini-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     .mini-btn.danger {
@@ -333,6 +339,18 @@
       color: var(--muted);
       background: rgba(30, 41, 59, 0.5);
       border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      text-align: center;
+      max-width: 90%;
+    }
+
+    .warn {
+      align-self: center;
+      font-size: 0.78rem;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.3);
       padding: 6px 12px;
       border-radius: 999px;
       text-align: center;
@@ -483,7 +501,7 @@
     <header>
       <div class="brand">
         <div class="logo-badge">
-          <img src="/logo.png" alt="Bakalia Government College logo" />
+          <img src="/logo.svg" alt="Bakalia Government College logo" onerror="this.style.display='none'" />
         </div>
         <div class="brand-text">
           <h1>BGC Stranger</h1>
@@ -500,7 +518,7 @@
     <div id="landing">
       <div class="hero">
         <div class="hero-logo">
-          <img src="/logo.png" alt="Bakalia Government College emblem" />
+          <img src="/logo.svg" alt="Bakalia Government College emblem" onerror="this.style.display='none'" />
         </div>
         <div class="campus-tag">বাকলিয়া সরকারি কলেজ • Unofficial</div>
         <h2>Talk With a BGC Stranger</h2>
@@ -526,6 +544,7 @@
       <div class="chat-bar">
         <span id="status">Connecting...</span>
         <div class="chat-actions">
+          <button class="mini-btn" id="reportBtn" disabled>Report</button>
           <button class="mini-btn danger" id="endBtn">End</button>
         </div>
       </div>
@@ -565,11 +584,13 @@
     const typingEl = document.getElementById('typing');
     const msgInput = document.getElementById('msgInput');
     const sendBtn = document.getElementById('sendBtn');
+    const reportBtn = document.getElementById('reportBtn');
     const onlineEl = document.getElementById('online');
     const rulesModal = document.getElementById('rulesModal');
     const agreeCheck = document.getElementById('agreeCheck');
     const confirmStart = document.getElementById('confirmStart');
     let typingTimeout;
+    let isMatched = false;
 
     function addMsg(text, cls) {
       const div = document.createElement('div');
@@ -580,11 +601,30 @@
     }
 
     function setChatEnabled(enabled) {
+      isMatched = enabled;
       msgInput.disabled = !enabled;
       sendBtn.disabled = !enabled;
+      reportBtn.disabled = !enabled;
+    }
+
+    function clearTyping() {
+      clearTimeout(typingTimeout);
+      typingEl.textContent = '';
     }
 
     socket.on('online_count', (n) => { onlineEl.textContent = n; });
+
+    socket.on('disconnect', () => {
+      statusEl.textContent = 'Connection lost. Reconnecting...';
+      clearTyping();
+      setChatEnabled(false);
+    });
+
+    socket.on('connect', () => {
+      if (chat.style.display === 'flex' && !isMatched) {
+        statusEl.textContent = 'Connected. Tap Next to find someone.';
+      }
+    });
 
     document.getElementById('openRulesBtn').onclick = () => {
       rulesModal.style.display = 'flex';
@@ -592,6 +632,11 @@
     document.getElementById('cancelRules').onclick = () => {
       rulesModal.style.display = 'none';
     };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && rulesModal.style.display === 'flex') {
+        rulesModal.style.display = 'none';
+      }
+    });
     agreeCheck.onchange = () => {
       confirmStart.disabled = !agreeCheck.checked;
     };
@@ -600,13 +645,17 @@
       landing.style.display = 'none';
       chat.style.display = 'flex';
       messagesEl.innerHTML = '';
+      clearTyping();
+      setChatEnabled(false);
+      statusEl.textContent = 'Connecting...';
       socket.emit('find_partner');
     };
 
     document.getElementById('nextBtn').onclick = () => {
       messagesEl.innerHTML = '';
-      typingEl.textContent = '';
+      clearTyping();
       setChatEnabled(false);
+      statusEl.textContent = 'Searching for a BGC student...';
       socket.emit('find_partner');
     };
 
@@ -614,8 +663,15 @@
       socket.emit('end_chat');
       chat.style.display = 'none';
       landing.style.display = 'flex';
-      typingEl.textContent = '';
+      clearTyping();
       setChatEnabled(false);
+    };
+
+    reportBtn.onclick = () => {
+      if (!isMatched) return;
+      if (confirm('Report this stranger for breaking community rules and disconnect?')) {
+        socket.emit('report_partner', 'Abuse or rule violation');
+      }
     };
 
     socket.on('waiting', () => {
@@ -627,9 +683,14 @@
     socket.on('matched', () => {
       statusEl.textContent = 'Connected to Stranger';
       messagesEl.innerHTML = '';
+      clearTyping();
       addMsg('Connected! Say hi to a fellow BGC student 👋', 'system');
       setChatEnabled(true);
       msgInput.focus();
+    });
+
+    socket.on('message_sent', (text) => {
+      addMsg(text, 'me');
     });
 
     socket.on('message', (text) => {
@@ -637,22 +698,33 @@
       addMsg(text, 'stranger');
     });
 
+    socket.on('moderation_notice', (data) => {
+      const type = data && data.type;
+      const message = (data && data.message) || 'Action blocked by moderation.';
+      addMsg(message, type === 'info' ? 'system' : 'warn');
+      if (type === 'temp_ban') {
+        statusEl.textContent = 'Chat paused';
+        clearTyping();
+        setChatEnabled(false);
+      }
+    });
+
     socket.on('typing', () => { typingEl.textContent = 'Stranger is typing...'; });
     socket.on('stop_typing', () => { typingEl.textContent = ''; });
 
     socket.on('partner_left', () => {
       statusEl.textContent = 'Stranger left';
-      typingEl.textContent = '';
+      clearTyping();
       addMsg('Stranger has disconnected. Tap Next to find someone new.', 'system');
       setChatEnabled(false);
     });
 
     function sendMessage() {
       const text = msgInput.value.trim();
-      if (!text) return;
+      if (!text || !isMatched || !socket.connected) return;
       socket.emit('message', text);
-      addMsg(text, 'me');
       msgInput.value = '';
+      clearTimeout(typingTimeout);
       socket.emit('stop_typing');
     }
 
@@ -661,6 +733,7 @@
       if (e.key === 'Enter') sendMessage();
     });
     msgInput.addEventListener('input', () => {
+      if (!isMatched) return;
       socket.emit('typing');
       clearTimeout(typingTimeout);
       typingTimeout = setTimeout(() => socket.emit('stop_typing'), 800);
