@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>BGC Stranger — Bakalia Government College</title>
+  <meta name="google-site-verification" content="1Hh7KlVde4Qesh4TmuMsphBsixUGx42IMdxQsLhWXDw" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -527,109 +528,4 @@
     const chat = document.getElementById('chat');
     const statusEl = document.getElementById('status');
     const messagesEl = document.getElementById('messages');
-    const typingEl = document.getElementById('typing');
-    const msgInput = document.getElementById('msgInput');
-    const sendBtn = document.getElementById('sendBtn');
-    const onlineEl = document.getElementById('online');
-    const rulesModal = document.getElementById('rulesModal');
-    const agreeCheck = document.getElementById('agreeCheck');
-    const confirmStart = document.getElementById('confirmStart');
-    let typingTimeout;
-
-    function addMsg(text, cls) {
-      const div = document.createElement('div');
-      div.className = 'msg ' + cls;
-      div.textContent = text;
-      messagesEl.appendChild(div);
-      messagesEl.scrollTop = messagesEl.scrollHeight;
-    }
-
-    function setChatEnabled(enabled) {
-      msgInput.disabled = !enabled;
-      sendBtn.disabled = !enabled;
-    }
-
-    socket.on('online_count', (n) => { onlineEl.textContent = n; });
-
-    document.getElementById('openRulesBtn').onclick = () => {
-      rulesModal.style.display = 'flex';
-    };
-    document.getElementById('cancelRules').onclick = () => {
-      rulesModal.style.display = 'none';
-    };
-    agreeCheck.onchange = () => {
-      confirmStart.disabled = !agreeCheck.checked;
-    };
-    confirmStart.onclick = () => {
-      rulesModal.style.display = 'none';
-      landing.style.display = 'none';
-      chat.style.display = 'flex';
-      messagesEl.innerHTML = '';
-      socket.emit('find_partner');
-    };
-
-    document.getElementById('nextBtn').onclick = () => {
-      messagesEl.innerHTML = '';
-      typingEl.textContent = '';
-      setChatEnabled(false);
-      socket.emit('find_partner');
-    };
-
-    document.getElementById('endBtn').onclick = () => {
-      socket.emit('end_chat');
-      chat.style.display = 'none';
-      landing.style.display = 'flex';
-      typingEl.textContent = '';
-      setChatEnabled(false);
-    };
-
-    socket.on('waiting', () => {
-      statusEl.textContent = 'Searching for a BGC student...';
-      addMsg('Waiting for someone to join...', 'system');
-      setChatEnabled(false);
-    });
-
-    socket.on('matched', () => {
-      statusEl.textContent = 'Connected to Stranger';
-      messagesEl.innerHTML = '';
-      addMsg('Connected! Say hi to a fellow BGC student 👋', 'system');
-      setChatEnabled(true);
-      msgInput.focus();
-    });
-
-    socket.on('message', (text) => {
-      typingEl.textContent = '';
-      addMsg(text, 'stranger');
-    });
-
-    socket.on('typing', () => { typingEl.textContent = 'Stranger is typing...'; });
-    socket.on('stop_typing', () => { typingEl.textContent = ''; });
-
-    socket.on('partner_left', () => {
-      statusEl.textContent = 'Stranger left';
-      typingEl.textContent = '';
-      addMsg('Stranger has disconnected. Tap Next to find someone new.', 'system');
-      setChatEnabled(false);
-    });
-
-    function sendMessage() {
-      const text = msgInput.value.trim();
-      if (!text) return;
-      socket.emit('message', text);
-      addMsg(text, 'me');
-      msgInput.value = '';
-      socket.emit('stop_typing');
-    }
-
-    sendBtn.onclick = sendMessage;
-    msgInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') sendMessage();
-    });
-    msgInput.addEventListener('input', () => {
-      socket.emit('typing');
-      clearTimeout(typingTimeout);
-      typingTimeout = setTimeout(() => socket.emit('stop_typing'), 800);
-    });
-  </script>
-</body>
-</html>
+    const typing
