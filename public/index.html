@@ -409,26 +409,24 @@
     }
 
     .reply-trigger {
-      background: rgba(30, 41, 59, 0.72);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      display: inline-flex;
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #e2e8f0;
+      padding: 4px 9px;
+      border-radius: 999px;
+      display: none;
       align-items: center;
-      justify-content: center;
-      font-size: 0.78rem;
+      gap: 4px;
+      font-size: 0.74rem;
+      font-weight: 600;
       cursor: pointer;
       flex-shrink: 0;
-      opacity: 0.55;
-      transition: opacity 0.15s ease, color 0.15s ease;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+      animation: pop 0.14s ease-out;
     }
 
-    .msg-row:hover .reply-trigger,
-    .reply-trigger:active {
-      opacity: 1;
-      color: #e2e8f0;
+    .msg-row.show-reply .reply-trigger {
+      display: inline-flex;
     }
 
     .reply-quote {
@@ -809,9 +807,22 @@
       replyBar.style.display = 'none';
       replyBarSender.textContent = '';
       replyBarText.textContent = '';
+      hideAllReplyButtons();
     }
 
     cancelReplyBtn.onclick = clearReplyTarget;
+
+    function hideAllReplyButtons(exceptRow = null) {
+      messagesEl.querySelectorAll('.msg-row.show-reply').forEach((r) => {
+        if (r !== exceptRow) r.classList.remove('show-reply');
+      });
+    }
+
+    messagesEl.addEventListener('click', (e) => {
+      if (!e.target.closest('.msg-row')) {
+        hideAllReplyButtons();
+      }
+    });
 
     function scrollToMessage(msgId) {
       if (!msgId) return;
@@ -849,13 +860,13 @@
             active = false;
             return;
           }
-          if (moveX > 10 && Math.abs(moveX) > Math.abs(moveY)) {
+          if (moveX < -10 && Math.abs(moveX) > Math.abs(moveY)) {
             horizontal = true;
             bubble.classList.add('swiping');
           }
         }
         if (horizontal) {
-          dx = Math.min(64, Math.max(0, moveX));
+          dx = Math.max(-64, Math.min(0, moveX));
           bubble.style.transform = `translateX(${dx}px)`;
         }
       }, { passive: true });
@@ -865,7 +876,8 @@
         active = false;
         bubble.classList.remove('swiping');
         bubble.style.transform = '';
-        if (horizontal && dx >= 44) {
+        if (horizontal && dx <= -44) {
+          hideAllReplyButtons();
           setReplyTarget(target);
         }
         dx = 0;
@@ -931,15 +943,24 @@
         if (msgId) {
           const replyTarget = { id: msgId, sender: cls, text };
           attachSwipeToReply(div, replyTarget);
-          div.addEventListener('dblclick', () => setReplyTarget(replyTarget));
+          div.addEventListener('click', (e) => {
+            if (!isMatched || e.target.closest('.reply-quote')) return;
+            const willShow = !row.classList.contains('show-reply');
+            hideAllReplyButtons(row);
+            row.classList.toggle('show-reply', willShow);
+          });
 
           const rBtn = document.createElement('button');
           rBtn.type = 'button';
           rBtn.className = 'reply-trigger';
-          rBtn.textContent = '↩';
+          rBtn.textContent = '↩ Reply';
           rBtn.title = 'Reply';
           rBtn.setAttribute('aria-label', 'Reply to message');
-          rBtn.onclick = () => setReplyTarget(replyTarget);
+          rBtn.onclick = (e) => {
+            e.stopPropagation();
+            hideAllReplyButtons();
+            setReplyTarget(replyTarget);
+          };
 
           if (cls === 'me') {
             row.appendChild(rBtn);
