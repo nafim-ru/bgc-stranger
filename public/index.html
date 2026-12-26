@@ -842,14 +842,20 @@
     const TIMER_STORAGE_KEY = 'bgc_daily_timer_v1';
 
     function getOrCreateClientId() {
-      let id = localStorage.getItem(CLIENT_ID_KEY);
-      if (!id || id.length < 6) {
-        id = (window.crypto && crypto.randomUUID)
+      try {
+        let id = localStorage.getItem(CLIENT_ID_KEY);
+        if (!id || id.length < 6) {
+          id = (window.crypto && crypto.randomUUID)
+            ? crypto.randomUUID()
+            : ('u-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10));
+          localStorage.setItem(CLIENT_ID_KEY, id);
+        }
+        return id;
+      } catch {
+        return (window.crypto && crypto.randomUUID)
           ? crypto.randomUUID()
           : ('u-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10));
-        localStorage.setItem(CLIENT_ID_KEY, id);
       }
-      return id;
     }
 
     function getDhakaDateKey() {
@@ -868,10 +874,12 @@
     }
 
     function saveDailyUsedSec(sec) {
-      localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify({
-        date: getDhakaDateKey(),
-        used: Math.min(DAILY_LIMIT_SEC, Math.max(0, Math.floor(sec)))
-      }));
+      try {
+        localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify({
+          date: getDhakaDateKey(),
+          used: Math.min(DAILY_LIMIT_SEC, Math.max(0, Math.floor(sec)))
+        }));
+      } catch {}
     }
 
     const socket = io({ auth: { clientId: getOrCreateClientId() } });
