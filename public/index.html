@@ -106,6 +106,83 @@
       color: var(--muted);
     }
 
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .timer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px solid rgba(59, 130, 246, 0.28);
+      color: #93c5fd;
+      font-size: 0.74rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.2px;
+    }
+
+    .timer-pill.low {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #fcd34d;
+    }
+
+    .timer-pill.expired {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+
+    .limit-notice {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.32);
+      color: #fecaca;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    .timer-toast {
+      position: fixed;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 28px);
+      max-width: 440px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fef3c7;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      z-index: 60;
+      display: none;
+    }
+
+    .cta-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .next-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
     .online-pill {
       display: flex;
       align-items: center;
@@ -679,9 +756,12 @@
           <span>Bakalia Govt. College</span>
         </div>
       </div>
-      <div class="online-pill">
-        <span class="dot"></span>
-        <span id="online">0</span> online
+      <div class="header-right">
+        <div class="timer-pill" id="dailyTimer" title="Daily remaining time">60:00</div>
+        <div class="online-pill">
+          <span class="dot"></span>
+          <span id="online">0</span> online
+        </div>
       </div>
     </header>
 
@@ -702,6 +782,7 @@
         </div>
 
         <button class="cta-btn" id="openRulesBtn">Start Chatting</button>
+        <div class="limit-notice" id="landingLimitNotice"></div>
       </div>
 
       <div class="disclaimer">
@@ -736,6 +817,8 @@
     </div>
   </div>
 
+  <div class="timer-toast" id="timerToast"></div>
+
   <!-- Before You Start Modal -->
   <div class="modal-bg" id="rulesModal">
     <div class="modal">
@@ -754,7 +837,44 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script>
-    const socket = io();
+    const DAILY_LIMIT_SEC = 60 * 60;
+    const CLIENT_ID_KEY = 'bgc_client_id';
+    const TIMER_STORAGE_KEY = 'bgc_daily_timer_v1';
+
+    function getOrCreateClientId() {
+      let id = localStorage.getItem(CLIENT_ID_KEY);
+      if (!id || id.length < 6) {
+        id = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : ('u-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10));
+        localStorage.setItem(CLIENT_ID_KEY, id);
+      }
+      return id;
+    }
+
+    function getDhakaDateKey() {
+      return new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    }
+
+    function loadDailyUsedSec() {
+      const today = getDhakaDateKey();
+      try {
+        const raw = JSON.parse(localStorage.getItem(TIMER_STORAGE_KEY) || 'null');
+        if (raw && raw.date === today && typeof raw.used === 'number') {
+          return Math.min(DAILY_LIMIT_SEC, Math.max(0, Math.floor(raw.used)));
+        }
+      } catch {}
+      return 0;
+    }
+
+    function saveDailyUsedSec(sec) {
+      localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify({
+        date: getDhakaDateKey(),
+        used: Math.min(DAILY_LIMIT_SEC, Math.max(0, Math.floor(sec)))
+      }));
+    }
+
+    const socket = io({ auth: { clientId: getOrCreateClientId() } });
     const landing = document.getElementById('landing');
     const chat = document.getElementById('chat');
     const statusEl = document.getElementById('status');
@@ -771,12 +891,22 @@
     const replyBarSender = document.getElementById('replyBarSender');
     const replyBarText = document.getElementById('replyBarText');
     const cancelReplyBtn = document.getElementById('cancelReplyBtn');
+    const dailyTimerEl = document.getElementById('dailyTimer');
+    const timerToastEl = document.getElementById('timerToast');
+    const landingLimitNotice = document.getElementById('landingLimitNotice');
+    const openRulesBtn = document.getElementById('openRulesBtn');
+    const nextBtn = document.getElementById('nextBtn');
 
     let typingTimeout;
     let isMatched = false;
     let msgSeq = 0;
     let unseenIds = [];
     let replyingTo = null;
+    let timerDateKey = getDhakaDateKey();
+    let usedSec = loadDailyUsedSec();
+    let limitExpired = usedSec >= DAILY_LIMIT_SEC;
+    let lastChatNoticeShown = false;
+    let toastTimeout;
 
     const SINGLE_TICK_SVG = '<svg viewBox="0 0 16 11" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11.5 1.5L5.2 8.2L2.2 5.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const DOUBLE_TICK_SVG = '<svg viewBox="0 0 18 11" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11.2 1.5L5.0 8.2L2.0 5.4" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.8 1.5L9.6 8.2L8.0 6.7" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -788,6 +918,103 @@
       h = h % 12 || 12;
       return `${h}:${m} ${ampm}`;
     }
+
+
+    function formatCountdown(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = String(Math.floor(s / 60)).padStart(2, '0');
+      const r = String(s % 60).padStart(2, '0');
+      return `${m}:${r}`;
+    }
+
+    function showTimerToast(msg, ms = 6500) {
+      timerToastEl.textContent = msg;
+      timerToastEl.style.display = 'block';
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        timerToastEl.style.display = 'none';
+      }, ms);
+    }
+
+    function applyDailyLockUI() {
+      openRulesBtn.disabled = true;
+      openRulesBtn.textContent = 'Come Back Tomorrow';
+      nextBtn.disabled = true;
+      landingLimitNotice.style.display = 'block';
+      landingLimitNotice.textContent = '⏳ আজকের ১ ঘণ্টার সময় শেষ! পড়াশোনায় মন দাও — আবার আগামীকাল রাত ১২টার পর চ্যাট করতে পারবে।';
+    }
+
+    function clearDailyLockUI() {
+      openRulesBtn.disabled = false;
+      openRulesBtn.textContent = 'Start Chatting';
+      nextBtn.disabled = false;
+      landingLimitNotice.style.display = 'none';
+      landingLimitNotice.textContent = '';
+    }
+
+    function renderTimer() {
+      const remaining = Math.max(0, DAILY_LIMIT_SEC - usedSec);
+      dailyTimerEl.textContent = formatCountdown(remaining);
+      dailyTimerEl.classList.toggle('low', remaining > 0 && remaining <= 300);
+      dailyTimerEl.classList.toggle('expired', remaining === 0);
+    }
+
+    function handleLimitReached() {
+      limitExpired = true;
+      usedSec = DAILY_LIMIT_SEC;
+      saveDailyUsedSec(usedSec);
+      renderTimer();
+      nextBtn.disabled = true;
+
+      if (isMatched) {
+        if (!lastChatNoticeShown) {
+          lastChatNoticeShown = true;
+          const msg = '⏳ আজকের ১ ঘণ্টা শেষ! এটাই তোমার আজকের শেষ চ্যাট। এই চ্যাট শেষ হলে আর কারও সাথে কথা বলা যাবে না — আবার আগামীকাল আসতে হবে।';
+          addMsg(msg, 'warn');
+          showTimerToast(msg, 9000);
+        }
+      } else {
+        if (chat.style.display === 'flex') {
+          socket.emit('end_chat');
+          statusEl.textContent = 'Daily limit reached';
+          setChatEnabled(false);
+          addMsg('⏳ আজকের ১ ঘণ্টার সময় শেষ! আর কারও সাথে চ্যাট করা যাবে না — আবার আগামীকাল আসতে হবে।', 'warn');
+        }
+        applyDailyLockUI();
+      }
+    }
+
+    function tickDailyTimer() {
+      const today = getDhakaDateKey();
+      if (today !== timerDateKey) {
+        timerDateKey = today;
+        usedSec = 0;
+        limitExpired = false;
+        lastChatNoticeShown = false;
+        saveDailyUsedSec(0);
+        clearDailyLockUI();
+        renderTimer();
+        return;
+      }
+
+      if (!limitExpired) {
+        usedSec = Math.min(DAILY_LIMIT_SEC, usedSec + 1);
+        saveDailyUsedSec(usedSec);
+        renderTimer();
+        if (usedSec >= DAILY_LIMIT_SEC) {
+          handleLimitReached();
+        }
+      } else {
+        renderTimer();
+      }
+    }
+
+    renderTimer();
+    if (limitExpired) {
+      applyDailyLockUI();
+    }
+    setInterval(tickDailyTimer, 1000);
+    window.addEventListener('beforeunload', () => saveDailyUsedSec(usedSec));
 
     function setReplyTarget(target) {
       if (!isMatched || !target || !target.id) return;
@@ -1012,6 +1239,21 @@
 
     socket.on('online_count', (n) => { onlineEl.textContent = n; });
 
+    socket.on('timer_sync', (data) => {
+      if (!data || data.date !== getDhakaDateKey()) return;
+      timerDateKey = data.date;
+      if (typeof data.usedSec === 'number') {
+        usedSec = Math.max(usedSec, Math.min(DAILY_LIMIT_SEC, Math.floor(data.usedSec)));
+        saveDailyUsedSec(usedSec);
+        renderTimer();
+        if (usedSec >= DAILY_LIMIT_SEC) handleLimitReached();
+      }
+    });
+
+    socket.on('daily_limit_reached', () => {
+      handleLimitReached();
+    });
+
     socket.on('disconnect', () => {
       statusEl.textContent = 'Connection lost. Reconnecting...';
       clearTyping();
@@ -1024,7 +1266,12 @@
       }
     });
 
-    document.getElementById('openRulesBtn').onclick = () => {
+    openRulesBtn.onclick = () => {
+      if (limitExpired) {
+        applyDailyLockUI();
+        showTimerToast('⏳ আজকের ১ ঘণ্টার সময় শেষ। আবার আগামীকাল আসতে হবে।', 5000);
+        return;
+      }
       rulesModal.style.display = 'flex';
     };
     document.getElementById('cancelRules').onclick = () => {
@@ -1040,6 +1287,11 @@
       confirmStart.disabled = !agreeCheck.checked;
     };
     confirmStart.onclick = () => {
+      if (limitExpired) {
+        rulesModal.style.display = 'none';
+        applyDailyLockUI();
+        return;
+      }
       rulesModal.style.display = 'none';
       landing.style.display = 'none';
       chat.style.display = 'flex';
@@ -1050,7 +1302,15 @@
       socket.emit('find_partner');
     };
 
-    document.getElementById('nextBtn').onclick = () => {
+    nextBtn.onclick = () => {
+      if (limitExpired) {
+        socket.emit('end_chat');
+        statusEl.textContent = 'Daily limit reached';
+        setChatEnabled(false);
+        applyDailyLockUI();
+        addMsg('⏳ আজকের ১ ঘণ্টার সময় শেষ! আবার আগামীকাল আসতে হবে।', 'warn');
+        return;
+      }
       messagesEl.innerHTML = '';
       clearTyping();
       setChatEnabled(false);
@@ -1064,6 +1324,7 @@
       landing.style.display = 'flex';
       clearTyping();
       setChatEnabled(false);
+      if (limitExpired) applyDailyLockUI();
     };
 
     reportBtn.onclick = () => {
@@ -1140,9 +1401,14 @@
     socket.on('stop_typing', () => { typingEl.textContent = ''; });
 
     socket.on('partner_left', () => {
-      statusEl.textContent = 'Stranger left';
+      statusEl.textContent = limitExpired ? 'Daily limit reached' : 'Stranger left';
       clearTyping();
-      addMsg('Stranger has disconnected. Tap Next to find someone new.', 'system');
+      if (limitExpired) {
+        addMsg('⏳ তোমার আজকের শেষ চ্যাটটি শেষ হয়েছে। আর কারও সাথে কথা বলা যাবে না — আবার আগামীকাল আসতে হবে।', 'warn');
+        applyDailyLockUI();
+      } else {
+        addMsg('Stranger has disconnected. Tap Next to find someone new.', 'system');
+      }
       setChatEnabled(false);
     });
 
