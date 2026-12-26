@@ -393,6 +393,131 @@
       color: #7dd3fc;
     }
 
+    .msg-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .msg-row.me-row {
+      justify-content: flex-end;
+    }
+
+    .msg-row.stranger-row {
+      justify-content: flex-start;
+    }
+
+    .reply-trigger {
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      cursor: pointer;
+      flex-shrink: 0;
+      opacity: 0.55;
+      transition: opacity 0.15s ease, color 0.15s ease;
+    }
+
+    .msg-row:hover .reply-trigger,
+    .reply-trigger:active {
+      opacity: 1;
+      color: #e2e8f0;
+    }
+
+    .reply-quote {
+      display: block;
+      text-align: left;
+      width: 100%;
+      background: rgba(0, 0, 0, 0.22);
+      border: none;
+      border-left: 3px solid rgba(255, 255, 255, 0.65);
+      border-radius: 6px;
+      padding: 5px 8px;
+      margin-bottom: 5px;
+      cursor: pointer;
+      color: inherit;
+    }
+
+    .stranger .reply-quote {
+      border-left-color: var(--accent);
+      background: rgba(15, 23, 42, 0.55);
+    }
+
+    .reply-quote-sender {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      opacity: 0.92;
+      margin-bottom: 1px;
+    }
+
+    .reply-quote-text {
+      display: block;
+      font-size: 0.76rem;
+      opacity: 0.8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 220px;
+    }
+
+    .reply-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 12px;
+      background: rgba(15, 23, 42, 0.96);
+      border-top: 1px solid var(--border);
+    }
+
+    .reply-bar-inner {
+      flex: 1;
+      min-width: 0;
+      border-left: 3px solid var(--accent);
+      padding-left: 9px;
+    }
+
+    .reply-bar-sender {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #60a5fa;
+    }
+
+    .reply-bar-text {
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .reply-cancel {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 1rem;
+      cursor: pointer;
+      padding: 4px 6px;
+      line-height: 1;
+    }
+
+    .msg.highlight {
+      box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.9), 0 0 18px rgba(59, 130, 246, 0.35);
+      transition: box-shadow 0.25s ease;
+    }
+
+    .msg.swiping {
+      transition: none;
+    }
+
     .warn {
       align-self: center;
       font-size: 0.78rem;
@@ -598,6 +723,13 @@
       </div>
       <div id="messages"></div>
       <div id="typing"></div>
+      <div class="reply-bar" id="replyBar">
+        <div class="reply-bar-inner">
+          <div class="reply-bar-sender" id="replyBarSender"></div>
+          <div class="reply-bar-text" id="replyBarText"></div>
+        </div>
+        <button class="reply-cancel" id="cancelReplyBtn" type="button" aria-label="Cancel reply">✕</button>
+      </div>
       <div class="composer">
         <button class="next-btn" id="nextBtn">Next</button>
         <input id="msgInput" type="text" placeholder="Type a message..." autocomplete="off" maxlength="500" disabled />
@@ -637,10 +769,16 @@
     const rulesModal = document.getElementById('rulesModal');
     const agreeCheck = document.getElementById('agreeCheck');
     const confirmStart = document.getElementById('confirmStart');
+    const replyBar = document.getElementById('replyBar');
+    const replyBarSender = document.getElementById('replyBarSender');
+    const replyBarText = document.getElementById('replyBarText');
+    const cancelReplyBtn = document.getElementById('cancelReplyBtn');
+
     let typingTimeout;
     let isMatched = false;
     let msgSeq = 0;
     let unseenIds = [];
+    let replyingTo = null;
 
     const SINGLE_TICK_SVG = '<svg viewBox="0 0 16 11" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11.5 1.5L5.2 8.2L2.2 5.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const DOUBLE_TICK_SVG = '<svg viewBox="0 0 18 11" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11.2 1.5L5.0 8.2L2.0 5.4" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.8 1.5L9.6 8.2L8.0 6.7" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -653,12 +791,116 @@
       return `${h}:${m} ${ampm}`;
     }
 
+    function setReplyTarget(target) {
+      if (!isMatched || !target || !target.id) return;
+      replyingTo = {
+        id: target.id,
+        sender: target.sender === 'me' ? 'me' : 'stranger',
+        text: String(target.text || '').slice(0, 120)
+      };
+      replyBarSender.textContent = replyingTo.sender === 'me' ? 'Replying to You' : 'Replying to Stranger';
+      replyBarText.textContent = replyingTo.text;
+      replyBar.style.display = 'flex';
+      msgInput.focus();
+    }
 
-    function addMsg(text, cls, msgId = null) {
-      const div = document.createElement('div');
-      div.className = 'msg ' + cls;
+    function clearReplyTarget() {
+      replyingTo = null;
+      replyBar.style.display = 'none';
+      replyBarSender.textContent = '';
+      replyBarText.textContent = '';
+    }
 
+    cancelReplyBtn.onclick = clearReplyTarget;
+
+    function scrollToMessage(msgId) {
+      if (!msgId) return;
+      const target = messagesEl.querySelector(`.msg[data-msg-id="${CSS.escape(msgId)}"]`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.classList.remove('highlight');
+      void target.offsetWidth;
+      target.classList.add('highlight');
+      setTimeout(() => target.classList.remove('highlight'), 1200);
+    }
+
+    function attachSwipeToReply(bubble, target) {
+      let startX = 0;
+      let startY = 0;
+      let dx = 0;
+      let active = false;
+      let horizontal = false;
+
+      bubble.addEventListener('touchstart', (e) => {
+        if (!isMatched || e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        dx = 0;
+        active = true;
+        horizontal = false;
+      }, { passive: true });
+
+      bubble.addEventListener('touchmove', (e) => {
+        if (!active || e.touches.length !== 1) return;
+        const moveX = e.touches[0].clientX - startX;
+        const moveY = e.touches[0].clientY - startY;
+        if (!horizontal) {
+          if (Math.abs(moveY) > 12 && Math.abs(moveY) > Math.abs(moveX)) {
+            active = false;
+            return;
+          }
+          if (moveX > 10 && Math.abs(moveX) > Math.abs(moveY)) {
+            horizontal = true;
+            bubble.classList.add('swiping');
+          }
+        }
+        if (horizontal) {
+          dx = Math.min(64, Math.max(0, moveX));
+          bubble.style.transform = `translateX(${dx}px)`;
+        }
+      }, { passive: true });
+
+      const finish = () => {
+        if (!active) return;
+        active = false;
+        bubble.classList.remove('swiping');
+        bubble.style.transform = '';
+        if (horizontal && dx >= 44) {
+          setReplyTarget(target);
+        }
+        dx = 0;
+        horizontal = false;
+      };
+
+      bubble.addEventListener('touchend', finish, { passive: true });
+      bubble.addEventListener('touchcancel', finish, { passive: true });
+    }
+
+    function addMsg(text, cls, msgId = null, replyTo = null) {
       if (cls === 'me' || cls === 'stranger') {
+        const row = document.createElement('div');
+        row.className = 'msg-row ' + (cls === 'me' ? 'me-row' : 'stranger-row');
+
+        const div = document.createElement('div');
+        div.className = 'msg ' + cls;
+        if (msgId) div.dataset.msgId = msgId;
+
+        if (replyTo && replyTo.id && replyTo.text) {
+          const quote = document.createElement('button');
+          quote.type = 'button';
+          quote.className = 'reply-quote';
+          const qSender = document.createElement('span');
+          qSender.className = 'reply-quote-sender';
+          qSender.textContent = replyTo.sender === 'me' ? 'You' : 'Stranger';
+          const qText = document.createElement('span');
+          qText.className = 'reply-quote-text';
+          qText.textContent = replyTo.text;
+          quote.appendChild(qSender);
+          quote.appendChild(qText);
+          quote.onclick = () => scrollToMessage(replyTo.id);
+          div.appendChild(quote);
+        }
+
         const content = document.createElement('div');
         content.className = 'msg-content';
 
@@ -676,7 +918,6 @@
         meta.appendChild(timeEl);
 
         if (cls === 'me' && msgId) {
-          div.dataset.msgId = msgId;
           const tick = document.createElement('span');
           tick.className = 'tick';
           tick.innerHTML = SINGLE_TICK_SVG;
@@ -686,11 +927,39 @@
 
         content.appendChild(meta);
         div.appendChild(content);
+
+        if (msgId) {
+          const replyTarget = { id: msgId, sender: cls, text };
+          attachSwipeToReply(div, replyTarget);
+          div.addEventListener('dblclick', () => setReplyTarget(replyTarget));
+
+          const rBtn = document.createElement('button');
+          rBtn.type = 'button';
+          rBtn.className = 'reply-trigger';
+          rBtn.textContent = '↩';
+          rBtn.title = 'Reply';
+          rBtn.setAttribute('aria-label', 'Reply to message');
+          rBtn.onclick = () => setReplyTarget(replyTarget);
+
+          if (cls === 'me') {
+            row.appendChild(rBtn);
+            row.appendChild(div);
+          } else {
+            row.appendChild(div);
+            row.appendChild(rBtn);
+          }
+        } else {
+          row.appendChild(div);
+        }
+
+        messagesEl.appendChild(row);
       } else {
+        const div = document.createElement('div');
+        div.className = 'msg ' + cls;
         div.textContent = text;
+        messagesEl.appendChild(div);
       }
 
-      messagesEl.appendChild(div);
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
@@ -709,7 +978,10 @@
       msgInput.disabled = !enabled;
       sendBtn.disabled = !enabled;
       reportBtn.disabled = !enabled;
-      if (!enabled) unseenIds = [];
+      if (!enabled) {
+        unseenIds = [];
+        clearReplyTarget();
+      }
     }
 
     function clearTyping() {
@@ -738,8 +1010,9 @@
       rulesModal.style.display = 'none';
     };
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && rulesModal.style.display === 'flex') {
-        rulesModal.style.display = 'none';
+      if (e.key === 'Escape') {
+        if (rulesModal.style.display === 'flex') rulesModal.style.display = 'none';
+        else if (replyingTo) clearReplyTarget();
       }
     });
     agreeCheck.onchange = () => {
@@ -789,6 +1062,7 @@
       statusEl.textContent = 'Connected to Stranger';
       messagesEl.innerHTML = '';
       clearTyping();
+      clearReplyTarget();
       unseenIds = [];
       addMsg('Connected! Say hi to a fellow BGC student 👋', 'system');
       setChatEnabled(true);
@@ -798,16 +1072,18 @@
     socket.on('message_sent', (payload) => {
       const id = typeof payload === 'object' && payload ? payload.id : null;
       const text = typeof payload === 'string' ? payload : (payload && payload.text) || '';
+      const replyTo = typeof payload === 'object' && payload ? payload.replyTo : null;
       if (!text) return;
-      addMsg(text, 'me', id);
+      addMsg(text, 'me', id, replyTo);
     });
 
     socket.on('message', (payload) => {
       typingEl.textContent = '';
       const id = typeof payload === 'object' && payload ? payload.id : null;
       const text = typeof payload === 'string' ? payload : (payload && payload.text) || '';
+      const replyTo = typeof payload === 'object' && payload ? payload.replyTo : null;
       if (!text) return;
-      addMsg(text, 'stranger');
+      addMsg(text, 'stranger', id, replyTo);
       if (id) {
         unseenIds.push(id);
         flushSeenReceipts();
@@ -853,7 +1129,9 @@
       const text = msgInput.value.trim();
       if (!text || !isMatched || !socket.connected) return;
       const id = Date.now().toString(36) + '-' + (++msgSeq);
-      socket.emit('message', { id, text });
+      const payload = replyingTo ? { id, text, replyTo: replyingTo } : { id, text };
+      socket.emit('message', payload);
+      clearReplyTarget();
       msgInput.value = '';
       clearTimeout(typingTimeout);
       socket.emit('stop_typing');
