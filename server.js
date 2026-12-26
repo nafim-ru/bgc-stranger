@@ -25,20 +25,24 @@ const dailyUsage = new Map();
 
 const getDhakaDateKey = () => new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-const getTimerClientId = (socket) => {
+const getTimerKeys = (socket) => {
+  const keys = [];
   const cid = socket.handshake.auth && socket.handshake.auth.clientId;
   if (typeof cid === 'string' && cid.length >= 6 && cid.length <= 64) {
-    return 'cid:' + cid;
+    keys.push('cid:' + cid);
   }
-  return 'ip:' + getClientKey(socket);
+  const ip = getClientKey(socket);
+  if (ip) keys.push('ip:' + ip);
+  if (keys.length === 0) keys.push('sock:' + socket.id);
+  return keys;
 };
 
-const syncUsageRecord = (timerKey, now = Date.now()) => {
+const syncSingleRecord = (key, now) => {
   const today = getDhakaDateKey();
-  let rec = dailyUsage.get(timerKey);
+  let rec = dailyUsage.get(key);
   if (!rec || rec.date !== today) {
     rec = { date: today, usedSec: 0, activeSockets: new Set(), lastTickAt: now };
-    dailyUsage.set(timerKey, rec);
+    dailyUsage.set(key, rec);
     return rec;
   }
   if (rec.activeSockets.size > 0) {
@@ -51,6 +55,19 @@ const syncUsageRecord = (timerKey, now = Date.now()) => {
     rec.lastTickAt = now;
   }
   return rec;
+};
+
+const syncSocketTimer = (socket, action = 'sync') => {
+  const now = Date.now();
+  const keys = socket.timerKeys || getTimerKeys(socket);
+  let maxUsed = 0;
+  for (const key of keys) {
+    const rec = syncSingleRecord(key, now);
+    if (action === 'join') rec.activeSockets.add(socket.id);
+    if (action === 'leave') rec.activeSockets.delete(socket.id);
+    if (rec.usedSec > maxUsed) maxUsed = rec.usedSec;
+  }
+  return { date: getDhakaDateKey(), usedSec: maxUsed, limitSec: DAILY_LIMIT_SEC };
 };
 
 const getOnlineCount = () => io.engine.clientsCount || 0;
@@ -122,19 +139,13 @@ io.on('connection', (socket) => {
   socket.lastMsgAt = 0;
   recentLogs.set(socket.id, []);
 
-  const timerKey = getTimerClientId(socket);
-  socket.timerKey = timerKey;
-  const initRec = syncUsageRecord(timerKey);
-  initRec.activeSockets.add(socket.id);
-  socket.emit('timer_sync', {
-    date: initRec.date,
-    usedSec: initRec.usedSec,
-    limitSec: DAILY_LIMIT_SEC
-  });
+  socket.timerKeys = getTimerKeys(socket);
+  const initState = syncSocketTimer(socket, 'join');
+  socket.emit('timer_sync', initState);
 
   socket.on('find_partner', () => {
     if (isBanned(socket)) return;
-    const rec = syncUsageRecord(socket.timerKey);
+    const rec = syncSocketTimer(socket, 'sync');
     if (rec.usedSec >= DAILY_LIMIT_SEC) {
       unpair(socket);
       socket.emit('daily_limit_reached', {
@@ -245,9 +256,8 @@ io.on('connection', (socket) => {
   socket.on('end_chat', () => unpair(socket));
 
   socket.on('disconnect', () => {
-    if (socket.timerKey) {
-      const rec = syncUsageRecord(socket.timerKey);
-      rec.activeSockets.delete(socket.id);
+    if (socket.timerKeys) {
+      syncSocketTimer(socket, 'leave');
     }
     recentLogs.delete(socket.id);
     unpair(socket);
