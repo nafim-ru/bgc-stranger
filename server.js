@@ -20,6 +20,39 @@ const TEMP_BAN_MS = 10 * 60 * 1000;
 const STRIKE_LIMIT = 3;
 const MSG_COOLDOWN_MS = 700;
 
+const DAILY_LIMIT_SEC = 60 * 60; // 1 hour per day
+const dailyUsage = new Map();
+
+const getDhakaDateKey = () => new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+const getTimerClientId = (socket) => {
+  const cid = socket.handshake.auth && socket.handshake.auth.clientId;
+  if (typeof cid === 'string' && cid.length >= 6 && cid.length <= 64) {
+    return 'cid:' + cid;
+  }
+  return 'ip:' + getClientKey(socket);
+};
+
+const syncUsageRecord = (timerKey, now = Date.now()) => {
+  const today = getDhakaDateKey();
+  let rec = dailyUsage.get(timerKey);
+  if (!rec || rec.date !== today) {
+    rec = { date: today, usedSec: 0, activeSockets: new Set(), lastTickAt: now };
+    dailyUsage.set(timerKey, rec);
+    return rec;
+  }
+  if (rec.activeSockets.size > 0) {
+    const elapsedSec = Math.max(0, Math.floor((now - rec.lastTickAt) / 1000));
+    if (elapsedSec > 0) {
+      rec.usedSec = Math.min(DAILY_LIMIT_SEC, rec.usedSec + elapsedSec);
+      rec.lastTickAt = now;
+    }
+  } else {
+    rec.lastTickAt = now;
+  }
+  return rec;
+};
+
 const getOnlineCount = () => io.engine.clientsCount || 0;
 
 const getClientKey = (socket) => {
@@ -89,8 +122,28 @@ io.on('connection', (socket) => {
   socket.lastMsgAt = 0;
   recentLogs.set(socket.id, []);
 
+  const timerKey = getTimerClientId(socket);
+  socket.timerKey = timerKey;
+  const initRec = syncUsageRecord(timerKey);
+  initRec.activeSockets.add(socket.id);
+  socket.emit('timer_sync', {
+    date: initRec.date,
+    usedSec: initRec.usedSec,
+    limitSec: DAILY_LIMIT_SEC
+  });
+
   socket.on('find_partner', () => {
     if (isBanned(socket)) return;
+    const rec = syncUsageRecord(socket.timerKey);
+    if (rec.usedSec >= DAILY_LIMIT_SEC) {
+      unpair(socket);
+      socket.emit('daily_limit_reached', {
+        date: rec.date,
+        usedSec: rec.usedSec,
+        limitSec: DAILY_LIMIT_SEC
+      });
+      return;
+    }
     unpair(socket);
     if (waitingUser && waitingUser.id !== socket.id && waitingUser.connected) {
       const p = waitingUser;
@@ -192,6 +245,10 @@ io.on('connection', (socket) => {
   socket.on('end_chat', () => unpair(socket));
 
   socket.on('disconnect', () => {
+    if (socket.timerKey) {
+      const rec = syncUsageRecord(socket.timerKey);
+      rec.activeSockets.delete(socket.id);
+    }
     recentLogs.delete(socket.id);
     unpair(socket);
     setImmediate(() => io.emit('online_count', getOnlineCount()));
