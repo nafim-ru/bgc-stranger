@@ -34,36 +34,39 @@
     html, body {
       width: 100%;
       height: 100%;
+      margin: 0;
+      padding: 0;
       overflow: hidden;
       overscroll-behavior: none;
+      -webkit-text-size-adjust: 100%;
     }
 
     body {
-      position: fixed;
-      inset: 0;
       background: var(--bg);
       color: var(--text);
-      height: 100dvh;
-      display: flex;
-      justify-content: center;
-      overflow: hidden;
       background-image:
         radial-gradient(circle at 15% 15%, rgba(59, 130, 246, 0.18), transparent 40%),
         radial-gradient(circle at 85% 85%, rgba(99, 102, 241, 0.16), transparent 40%);
     }
 
     .app {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      margin: 0 auto;
       width: 100%;
       max-width: 480px;
       height: var(--app-height, 100dvh);
+      max-height: 100%;
       display: flex;
       flex-direction: column;
+      overflow: hidden;
       background: var(--surface);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border-left: 1px solid var(--border);
       border-right: 1px solid var(--border);
-      position: relative;
       z-index: 5;
     }
 
@@ -495,10 +498,11 @@
 
     /* Chat View */
     #chat {
-      flex: 1;
+      flex: 1 1 auto;
       display: none;
       flex-direction: column;
       min-height: 0;
+      overflow: hidden;
     }
 
     .chat-bar {
@@ -541,16 +545,16 @@
     }
 
     #messages {
-      flex: 1;
+      flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
+      overflow-x: hidden;
       overscroll-behavior: contain;
       -webkit-overflow-scrolling: touch;
       padding: 16px 14px;
       display: flex;
       flex-direction: column;
       gap: 10px;
-      scroll-behavior: smooth;
     }
 
     .msg {
@@ -717,6 +721,7 @@
     }
 
     .reply-bar {
+      flex-shrink: 0;
       display: none;
       align-items: center;
       justify-content: space-between;
@@ -779,6 +784,7 @@
     }
 
     #typing {
+      flex-shrink: 0;
       padding: 0 16px 8px;
       font-size: 0.78rem;
       color: #60a5fa;
@@ -2188,45 +2194,60 @@
     }
 
 
-    // Mobile virtual keyboard fix: lock app height to exact visible area above keyboard
+    // Mobile virtual keyboard fix: pin .app strictly inside the visible viewport
     (function setupMobileViewportFix() {
       const appEl = document.querySelector('.app');
-      const syncViewport = () => {
+      if (!appEl) return;
+
+      let rafId = 0;
+      const syncViewport = (forceScrollBottom = false) => {
         const vv = window.visualViewport;
-        const h = vv ? vv.height : window.innerHeight;
-        const offsetTop = vv ? vv.offsetTop : 0;
-        document.documentElement.style.setProperty('--app-height', `${Math.round(h)}px`);
-        if (document.body) {
-          document.body.style.height = `${Math.round(h)}px`;
-          document.body.style.top = `${Math.round(offsetTop)}px`;
+        const height = Math.round(vv ? vv.height : window.innerHeight);
+        const offsetTop = Math.max(0, Math.round(vv ? vv.offsetTop : 0));
+
+        document.documentElement.style.setProperty('--app-height', `${height}px`);
+        appEl.style.height = `${height}px`;
+        appEl.style.top = `${offsetTop}px`;
+        appEl.style.bottom = 'auto';
+
+        if (window.scrollY !== 0 || window.scrollX !== 0) {
+          window.scrollTo(0, 0);
         }
-        if (appEl) {
-          appEl.style.height = `${Math.round(h)}px`;
-        }
-        if (chat.style.display === 'flex' && document.activeElement === msgInput) {
+
+        if (chat.style.display === 'flex' && (forceScrollBottom || document.activeElement === msgInput)) {
           messagesEl.scrollTop = messagesEl.scrollHeight;
         }
       };
 
+      const scheduleSync = (forceScrollBottom = false) => {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => syncViewport(forceScrollBottom));
+      };
+
       if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', syncViewport);
-        window.visualViewport.addEventListener('scroll', syncViewport);
+        window.visualViewport.addEventListener('resize', () => scheduleSync(false));
+        window.visualViewport.addEventListener('scroll', () => scheduleSync(false));
       }
-      window.addEventListener('resize', syncViewport);
+      window.addEventListener('resize', () => scheduleSync(false));
+      window.addEventListener('orientationchange', () => {
+        setTimeout(() => syncViewport(false), 120);
+        setTimeout(() => syncViewport(false), 350);
+      });
+
       msgInput.addEventListener('focus', () => {
-        setTimeout(() => {
-          syncViewport();
-          messagesEl.scrollTop = messagesEl.scrollHeight;
-          window.scrollTo(0, 0);
-        }, 180);
+        scheduleSync(true);
+        [80, 220, 420].forEach((ms) => {
+          setTimeout(() => syncViewport(true), ms);
+        });
       });
+
       msgInput.addEventListener('blur', () => {
-        setTimeout(() => {
-          syncViewport();
-          window.scrollTo(0, 0);
-        }, 120);
+        [60, 220, 400].forEach((ms) => {
+          setTimeout(() => syncViewport(false), ms);
+        });
       });
-      syncViewport();
+
+      syncViewport(false);
     })();
 
     sendBtn.onclick = sendMessage;
