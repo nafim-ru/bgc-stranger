@@ -1111,6 +1111,68 @@
         filter: none !important;
       }
     }
+
+    /* Mobile performance & small-screen responsiveness */
+    @media (max-width: 600px) {
+      .app {
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+      .modal-bg {
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+      }
+    }
+
+    @media (max-width: 390px) {
+      header {
+        padding: 10px 12px;
+      }
+      .brand {
+        gap: 8px;
+      }
+      .logo-badge {
+        width: 32px;
+        height: 32px;
+      }
+      .brand-text h1 {
+        font-size: 0.9rem;
+      }
+      .brand-text span {
+        font-size: 0.66rem;
+      }
+      .header-right {
+        gap: 5px;
+      }
+      .timer-pill, .friends-pill, .online-pill {
+        padding: 4px 7px;
+        font-size: 0.72rem;
+      }
+      .chat-bar {
+        padding: 8px 10px;
+        font-size: 0.76rem;
+      }
+      .mini-btn {
+        padding: 4px 8px;
+        font-size: 0.7rem;
+      }
+      .composer {
+        gap: 6px;
+        padding: 8px 9px;
+        padding-bottom: max(8px, env(safe-area-inset-bottom));
+      }
+      .next-btn {
+        padding: 10px 10px;
+        font-size: 0.8rem;
+      }
+      .send-btn {
+        padding: 10px 12px;
+        font-size: 0.82rem;
+      }
+      .composer input {
+        padding: 10px 12px;
+      }
+    }
   </style>
 </head>
 <body class="intro-play">
@@ -1123,7 +1185,7 @@
     <header>
       <div class="brand">
         <div class="logo-badge">
-          <img src="/logo.svg" alt="Bakalia Government College logo" onerror="this.style.display='none'" />
+          <img src="/logo.svg" alt="Bakalia Government College logo" decoding="async" onerror="this.style.display='none'" />
         </div>
         <div class="brand-text">
           <h1>BGC Stranger</h1>
@@ -1144,7 +1206,7 @@
     <div id="landing">
       <div class="hero">
         <div class="hero-logo">
-          <img src="/logo.svg" alt="Bakalia Government College emblem" onerror="this.style.display='none'" />
+          <img src="/logo.svg" alt="Bakalia Government College emblem" decoding="async" onerror="this.style.display='none'" />
         </div>
         <div class="campus-tag">বাকলিয়া সরকারি কলেজ • Unofficial</div>
         <h2>Talk With a BGC Stranger</h2>
@@ -1231,7 +1293,7 @@
   <div class="reminder-overlay" id="reminderModal" role="dialog" aria-modal="true" aria-label="Study reminder">
     <div class="reminder-card">
       <button class="reminder-close" id="closeReminderBtn" type="button" aria-label="Close reminder">✕</button>
-      <img src="/reminder.png" alt="Study reminder meme" />
+      <img src="/reminder.png" alt="Study reminder meme" loading="lazy" decoding="async" />
     </div>
   </div>
 
