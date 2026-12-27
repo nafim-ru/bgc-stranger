@@ -25,7 +25,7 @@ const tempBanned = new Map();
 const recentLogs = new Map();
 
 const TEMP_BAN_MS = 10 * 60 * 1000;
-const STRIKE_LIMIT = 3;
+const STRIKE_LIMIT = 10;
 const MSG_COOLDOWN_MS = 700;
 
 const dailyUsage = new Map();
