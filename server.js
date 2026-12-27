@@ -20,6 +20,55 @@ const TEMP_BAN_MS = 10 * 60 * 1000;
 const STRIKE_LIMIT = 3;
 const MSG_COOLDOWN_MS = 700;
 
+const dailyUsage = new Map();
+
+const getDhakaDateKey = () => new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+const getTimerKeys = (socket) => {
+  const keys = [];
+  const cid = socket.handshake.auth && socket.handshake.auth.clientId;
+  if (typeof cid === 'string' && cid.length >= 6 && cid.length <= 64) {
+    keys.push('cid:' + cid);
+  }
+  const ip = getClientKey(socket);
+  if (ip) keys.push('ip:' + ip);
+  if (keys.length === 0) keys.push('sock:' + socket.id);
+  return keys;
+};
+
+const syncSingleRecord = (key, now) => {
+  const today = getDhakaDateKey();
+  let rec = dailyUsage.get(key);
+  if (!rec || rec.date !== today) {
+    rec = { date: today, usedSec: 0, activeSockets: new Set(), lastTickAt: now };
+    dailyUsage.set(key, rec);
+    return rec;
+  }
+  if (rec.activeSockets.size > 0) {
+    const elapsedSec = Math.max(0, Math.floor((now - rec.lastTickAt) / 1000));
+    if (elapsedSec > 0) {
+      rec.usedSec += elapsedSec;
+      rec.lastTickAt = now;
+    }
+  } else {
+    rec.lastTickAt = now;
+  }
+  return rec;
+};
+
+const syncSocketTimer = (socket, action = 'sync') => {
+  const now = Date.now();
+  const keys = socket.timerKeys || getTimerKeys(socket);
+  let maxUsed = 0;
+  for (const key of keys) {
+    const rec = syncSingleRecord(key, now);
+    if (action === 'join') rec.activeSockets.add(socket.id);
+    if (action === 'leave') rec.activeSockets.delete(socket.id);
+    if (rec.usedSec > maxUsed) maxUsed = rec.usedSec;
+  }
+  return { date: getDhakaDateKey(), usedSec: maxUsed };
+};
+
 const getOnlineCount = () => io.engine.clientsCount || 0;
 
 const getClientKey = (socket) => {
@@ -88,6 +137,10 @@ io.on('connection', (socket) => {
   io.emit('online_count', getOnlineCount());
   socket.lastMsgAt = 0;
   recentLogs.set(socket.id, []);
+
+  socket.timerKeys = getTimerKeys(socket);
+  const initState = syncSocketTimer(socket, 'join');
+  socket.emit('timer_sync', initState);
 
 
   socket.on('find_partner', () => {
@@ -193,6 +246,9 @@ io.on('connection', (socket) => {
   socket.on('end_chat', () => unpair(socket));
 
   socket.on('disconnect', () => {
+    if (socket.timerKeys) {
+      syncSocketTimer(socket, 'leave');
+    }
     recentLogs.delete(socket.id);
     unpair(socket);
     setImmediate(() => io.emit('online_count', getOnlineCount()));
