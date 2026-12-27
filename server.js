@@ -348,6 +348,17 @@ io.on('connection', (socket) => {
     socket.partner.emit('messages_seen', { ids });
   });
 
+  const ALLOWED_REACTIONS = new Set(['👍', '❤️', '😂', '😮', '😢', '🙏']);
+  socket.on('react', (payload) => {
+    if (isBanned(socket) || !socket.partner || !payload || typeof payload.msgId !== 'string') return;
+    const msgId = payload.msgId.trim();
+    if (!msgId || msgId.length > 40) return;
+    const rawEmoji = typeof payload.emoji === 'string' ? payload.emoji : '';
+    const emoji = ALLOWED_REACTIONS.has(rawEmoji) ? rawEmoji : null;
+    socket.emit('message_reaction', { msgId, emoji, from: 'me' });
+    socket.partner.emit('message_reaction', { msgId, emoji, from: 'stranger' });
+  });
+
   socket.on('report_partner', (reason) => {
     const p = socket.partner;
     if (!p) return;
