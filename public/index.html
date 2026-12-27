@@ -832,7 +832,7 @@
     </div>
   </div>
 
-  <!-- 1-Minute Study Reminder Popup -->
+  <!-- 30-Minute Study Reminder Popup -->
   <div class="reminder-overlay" id="reminderModal" role="dialog" aria-modal="true" aria-label="Study reminder">
     <div class="reminder-card">
       <button class="reminder-close" id="closeReminderBtn" type="button" aria-label="Close reminder">✕</button>
@@ -860,7 +860,7 @@
   <script>
     const CLIENT_ID_KEY = 'bgc_client_id';
     const TIMER_STORAGE_KEY = 'bgc_screen_time_v1';
-    const REMINDER_INTERVAL_SEC = 60;
+    const REMINDER_INTERVAL_SEC = 30 * 60;
 
     function getOrCreateClientId() {
       try {
