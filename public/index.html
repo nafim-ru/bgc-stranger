@@ -55,6 +55,7 @@
       border-left: 1px solid var(--border);
       border-right: 1px solid var(--border);
       position: relative;
+      z-index: 5;
     }
 
     /* Header */
@@ -901,28 +902,29 @@
       cursor: not-allowed;
     }
 
-    /* Real Blue Vortex Void Video Transition */
+    /* Seamless Connected Wormhole Vortex Transition */
     #vortexOverlay {
       position: fixed;
       inset: 0;
-      z-index: 120;
-      background: #030712;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 50%, rgba(2, 6, 23, 0.92) 0%, rgba(2, 6, 23, 0.72) 55%, rgba(2, 6, 23, 0.95) 100%);
       display: none;
       align-items: center;
       justify-content: center;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.35s ease-out;
+      overflow: hidden;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     #vortexOverlay.active {
       display: flex;
       opacity: 1;
-      pointer-events: all;
     }
 
-    #vortexOverlay.fading {
+    #vortexOverlay.dive {
       opacity: 0;
+      transition: opacity 0.72s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     #vortexVideo {
@@ -930,69 +932,77 @@
       height: 100%;
       object-fit: cover;
       mix-blend-mode: screen;
-      display: block;
-    }
-
-    /* 1 full second shatter & pull into center void */
-    #landing.void-suck .hero-logo,
-    #landing.void-suck .campus-tag,
-    #landing.void-suck .hero h2,
-    #landing.void-suck .hero p,
-    #landing.void-suck .feat,
-    #landing.void-suck .cta-btn,
-    #landing.void-suck .disclaimer {
-      transition: transform 0.98s cubic-bezier(0.5, 0.02, 0.88, 0.28),
-                  opacity 0.92s ease-in,
-                  filter 0.95s ease-in;
-      will-change: transform, opacity, filter;
+      transform: scale(0.32);
       opacity: 0;
-      filter: blur(5px);
+      will-change: transform, opacity;
+      transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1),
+                  opacity 0.52s ease-out;
+      -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 58%, rgba(0, 0, 0, 0.55) 78%, transparent 100%);
+      mask-image: radial-gradient(circle at 50% 50%, #000 58%, rgba(0, 0, 0, 0.55) 78%, transparent 100%);
     }
 
-    #landing.void-suck .hero-logo {
-      transition-delay: 0.04s;
-      transform: translate(0, 145px) rotate(-185deg) scale(0.04);
-    }
-    #landing.void-suck .campus-tag {
-      transition-delay: 0.08s;
-      transform: translate(-38px, 110px) rotate(68deg) skewX(22deg) scale(0.05);
-    }
-    #landing.void-suck .hero h2 {
-      transition-delay: 0.02s;
-      transform: translate(26px, 72px) rotate(-38deg) skewY(-10deg) scale(0.05);
-    }
-    #landing.void-suck .hero p {
-      transition-delay: 0.1s;
-      transform: translate(-28px, 18px) rotate(34deg) skewX(-18deg) scale(0.04);
-    }
-    #landing.void-suck .feat:nth-child(1) {
-      transition-delay: 0.06s;
-      transform: translate(120px, -48px) rotate(145deg) skewX(15deg) scale(0.04);
-    }
-    #landing.void-suck .feat:nth-child(2) {
-      transition-delay: 0.12s;
-      transform: translate(0px, -68px) rotate(-165deg) scale(0.03);
-    }
-    #landing.void-suck .feat:nth-child(3) {
-      transition-delay: 0.03s;
-      transform: translate(-120px, -48px) rotate(160deg) skewX(-15deg) scale(0.04);
-    }
-    #landing.void-suck .cta-btn {
-      transition-delay: 0.05s;
-      transform: translate(0, -155px) rotate(48deg) scale(0.04);
-    }
-    #landing.void-suck .disclaimer {
-      transition-delay: 0.11s;
-      transform: translate(0, -260px) rotate(-32deg) scale(0.04);
+    #vortexOverlay.active #vortexVideo {
+      transform: scale(1.08);
+      opacity: 0.96;
     }
 
-    #chat.void-reveal {
-      animation: voidChatReveal 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    #vortexOverlay.dive #vortexVideo {
+      transform: scale(2.85);
+      opacity: 0;
+      transition: transform 0.9s cubic-bezier(0.55, 0.04, 0.85, 0.35),
+                  opacity 0.72s ease-in;
     }
 
-    @keyframes voidChatReveal {
-      from { opacity: 0; transform: scale(0.94); filter: blur(4px); }
-      to { opacity: 1; transform: scale(1); filter: blur(0); }
+    /* Keep landing above vortex while elements physically spiral into center */
+    body.void-active header {
+      transition: opacity 0.7s ease-in, transform 0.78s cubic-bezier(0.5, 0.04, 0.9, 0.3);
+      opacity: 0;
+      transform: translateY(-28px) scale(0.92);
+    }
+
+    body.void-active .app {
+      z-index: 5;
+      background: rgba(15, 23, 42, 0.18);
+      border-color: rgba(148, 163, 184, 0.04);
+      backdrop-filter: blur(0px);
+      -webkit-backdrop-filter: blur(0px);
+      transition: background 0.55s ease, border-color 0.55s ease, backdrop-filter 0.55s ease;
+    }
+
+    #landing {
+      position: relative;
+      z-index: 6;
+    }
+
+    #landing .void-piece {
+      transform-origin: center center;
+      will-change: transform, opacity, filter;
+    }
+
+    #chat {
+      position: relative;
+      z-index: 6;
+    }
+
+    #chat.void-emerge {
+      animation: voidChatEmerge 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes voidChatEmerge {
+      0% {
+        opacity: 0;
+        transform: scale(0.76);
+        filter: blur(10px);
+      }
+      60% {
+        opacity: 0.96;
+        filter: blur(1px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+        filter: blur(0);
+      }
     }
 
     /* Smooth staggered landing entrance (starts 0.5s after load) */
@@ -1925,40 +1935,79 @@
 
       vortexRunning = true;
 
-      // Phase 1 (0s -> 1.0s): shatter & pull landing elements into center void
-      landing.classList.add('void-suck');
+      // Step 1: Open the real wormhole right BEHIND the live landing elements
+      document.body.classList.add('void-active');
+      vortexOverlay.classList.remove('dive');
+      vortexOverlay.style.display = 'flex';
+      void vortexOverlay.offsetWidth;
+      vortexOverlay.classList.add('active');
 
+      try {
+        vortexVideo.currentTime = 0;
+        const p = vortexVideo.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch {}
+
+      // Step 2: Pull EVERY landing element along its exact vector straight into the black hole eye
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      const pieces = Array.from(landing.querySelectorAll('.hero-logo, .campus-tag, .hero h2, .hero p, .feat, .cta-btn, .disclaimer'));
+
+      // Sort by distance from center so inner elements get pulled slightly earlier (natural gravity!)
+      const measured = pieces.map((el) => {
+        const r = el.getBoundingClientRect();
+        const ex = r.left + r.width / 2;
+        const ey = r.top + r.height / 2;
+        const dx = cx - ex;
+        const dy = cy - ey;
+        const dist = Math.hypot(dx, dy);
+        return { el, dx, dy, dist };
+      }).sort((a, b) => a.dist - b.dist);
+
+      measured.forEach((item, idx) => {
+        const { el, dx, dy } = item;
+        const delay = 80 + idx * 45;
+        const spin = (idx % 2 === 0 ? 1 : -1) * (190 + (idx % 3) * 65);
+        const skew = (idx % 2 === 0 ? 1 : -1) * 14;
+        el.classList.add('void-piece');
+        el.style.transition = `transform 0.92s cubic-bezier(0.55, 0.03, 0.88, 0.25) ${delay}ms, opacity 0.82s ease-in ${delay + 90}ms, filter 0.85s ease-in ${delay}ms`;
+        requestAnimationFrame(() => {
+          el.style.transform = `translate(${dx}px, ${dy}px) rotate(${spin}deg) skew(${skew}deg) scale(0.03)`;
+          el.style.opacity = '0';
+          el.style.filter = 'blur(6px)';
+        });
+      });
+
+      // Step 3: After 1.15s (once elements are swallowed into the eye), dive through & emerge into chat!
       setTimeout(() => {
-        // Phase 2 (1.0s -> 2.0s): play real blue vortex video full-screen
-        vortexOverlay.classList.remove('fading');
-        vortexOverlay.classList.add('active');
-        try {
-          vortexVideo.currentTime = 0;
-          const p = vortexVideo.play();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        } catch {}
+        onEnterChat();
 
-        // Switch to chat window 1.0s after vortex video starts
+        // Clean up inline transforms on landing elements for next time
+        measured.forEach(({ el }) => {
+          el.classList.remove('void-piece');
+          el.style.transition = '';
+          el.style.transform = '';
+          el.style.opacity = '';
+          el.style.filter = '';
+        });
+
+        document.body.classList.remove('void-active');
+        chat.classList.remove('void-emerge');
+        void chat.offsetWidth;
+        chat.classList.add('void-emerge');
+
+        vortexOverlay.classList.add('dive');
         setTimeout(() => {
-          onEnterChat();
-          landing.classList.remove('void-suck');
-          chat.classList.remove('void-reveal');
-          void chat.offsetWidth;
-          chat.classList.add('void-reveal');
-
-          // Smooth fade-out so the reveal looks seamless
-          vortexOverlay.classList.add('fading');
-          setTimeout(() => {
-            vortexOverlay.classList.remove('active', 'fading');
-            try {
-              vortexVideo.pause();
-              vortexVideo.currentTime = 0;
-            } catch {}
-            chat.classList.remove('void-reveal');
-            vortexRunning = false;
-          }, 380);
-        }, 1000);
-      }, 1000);
+          vortexOverlay.classList.remove('active', 'dive');
+          vortexOverlay.style.display = 'none';
+          try {
+            vortexVideo.pause();
+            vortexVideo.currentTime = 0;
+          } catch {}
+          chat.classList.remove('void-emerge');
+          vortexRunning = false;
+        }, 780);
+      }, 1150);
     }
 
     confirmStart.onclick = () => {
