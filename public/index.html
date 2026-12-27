@@ -759,19 +759,22 @@
       cursor: not-allowed;
     }
 
-    /* Vortex Void Transition */
+    /* Real Blue Vortex Void Video Transition */
     #vortexOverlay {
       position: fixed;
       inset: 0;
       z-index: 120;
-      pointer-events: none;
+      background: #030712;
       display: none;
+      align-items: center;
+      justify-content: center;
       opacity: 0;
-      transition: opacity 0.28s ease-out;
+      pointer-events: none;
+      transition: opacity 0.35s ease-out;
     }
 
     #vortexOverlay.active {
-      display: block;
+      display: flex;
       opacity: 1;
       pointer-events: all;
     }
@@ -780,13 +783,15 @@
       opacity: 0;
     }
 
-    #vortexCanvas {
+    #vortexVideo {
       width: 100%;
       height: 100%;
+      object-fit: cover;
+      mix-blend-mode: screen;
       display: block;
     }
 
-    /* Shatter & suck landing elements into the center void */
+    /* 1 full second shatter & pull into center void */
     #landing.void-suck .hero-logo,
     #landing.void-suck .campus-tag,
     #landing.void-suck .hero h2,
@@ -794,38 +799,65 @@
     #landing.void-suck .feat,
     #landing.void-suck .cta-btn,
     #landing.void-suck .disclaimer {
-      transition: transform 0.78s cubic-bezier(0.55, 0.02, 0.9, 0.32),
-                  opacity 0.68s ease-in,
-                  filter 0.72s ease-in;
+      transition: transform 0.98s cubic-bezier(0.5, 0.02, 0.88, 0.28),
+                  opacity 0.92s ease-in,
+                  filter 0.95s ease-in;
       will-change: transform, opacity, filter;
       opacity: 0;
-      filter: blur(4px);
+      filter: blur(5px);
     }
 
-    #landing.void-suck .hero-logo { transform: translate(0, 120px) rotate(-140deg) scale(0.05); }
-    #landing.void-suck .campus-tag { transform: translate(-24px, 95px) rotate(55deg) skewX(18deg) scale(0.08); }
-    #landing.void-suck .hero h2 { transform: translate(18px, 60px) rotate(-32deg) skewY(-8deg) scale(0.06); }
-    #landing.void-suck .hero p { transform: translate(-20px, 12px) rotate(28deg) skewX(-16deg) scale(0.06); }
-    #landing.void-suck .feat:nth-child(1) { transform: translate(110px, -42px) rotate(130deg) scale(0.04); }
-    #landing.void-suck .feat:nth-child(2) { transform: translate(0px, -55px) rotate(-155deg) scale(0.04); }
-    #landing.void-suck .feat:nth-child(3) { transform: translate(-110px, -42px) rotate(145deg) scale(0.04); }
-    #landing.void-suck .cta-btn { transform: translate(0, -135px) rotate(42deg) scale(0.05); }
-    #landing.void-suck .disclaimer { transform: translate(0, -240px) rotate(-28deg) scale(0.05); }
+    #landing.void-suck .hero-logo {
+      transition-delay: 0.04s;
+      transform: translate(0, 145px) rotate(-185deg) scale(0.04);
+    }
+    #landing.void-suck .campus-tag {
+      transition-delay: 0.08s;
+      transform: translate(-38px, 110px) rotate(68deg) skewX(22deg) scale(0.05);
+    }
+    #landing.void-suck .hero h2 {
+      transition-delay: 0.02s;
+      transform: translate(26px, 72px) rotate(-38deg) skewY(-10deg) scale(0.05);
+    }
+    #landing.void-suck .hero p {
+      transition-delay: 0.1s;
+      transform: translate(-28px, 18px) rotate(34deg) skewX(-18deg) scale(0.04);
+    }
+    #landing.void-suck .feat:nth-child(1) {
+      transition-delay: 0.06s;
+      transform: translate(120px, -48px) rotate(145deg) skewX(15deg) scale(0.04);
+    }
+    #landing.void-suck .feat:nth-child(2) {
+      transition-delay: 0.12s;
+      transform: translate(0px, -68px) rotate(-165deg) scale(0.03);
+    }
+    #landing.void-suck .feat:nth-child(3) {
+      transition-delay: 0.03s;
+      transform: translate(-120px, -48px) rotate(160deg) skewX(-15deg) scale(0.04);
+    }
+    #landing.void-suck .cta-btn {
+      transition-delay: 0.05s;
+      transform: translate(0, -155px) rotate(48deg) scale(0.04);
+    }
+    #landing.void-suck .disclaimer {
+      transition-delay: 0.11s;
+      transform: translate(0, -260px) rotate(-32deg) scale(0.04);
+    }
 
     #chat.void-reveal {
-      animation: voidChatReveal 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: voidChatReveal 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     @keyframes voidChatReveal {
-      from { opacity: 0; transform: scale(0.92); filter: blur(6px); }
+      from { opacity: 0; transform: scale(0.94); filter: blur(4px); }
       to { opacity: 1; transform: scale(1); filter: blur(0); }
     }
   </style>
 </head>
 <body>
-  <!-- Vortex Void Spiral Transition -->
+  <!-- Real Blue Vortex Void Transition -->
   <div id="vortexOverlay" aria-hidden="true">
-    <canvas id="vortexCanvas"></canvas>
+    <video id="vortexVideo" src="/vortex.mp4" muted playsinline preload="auto"></video>
   </div>
 
   <div class="app">
@@ -1334,7 +1366,7 @@
     };
 
     const vortexOverlay = document.getElementById('vortexOverlay');
-    const vortexCanvas = document.getElementById('vortexCanvas');
+    const vortexVideo = document.getElementById('vortexVideo');
     let vortexRunning = false;
 
     function playVortexTransition(onEnterChat) {
@@ -1346,171 +1378,41 @@
       }
 
       vortexRunning = true;
+
+      // Phase 1 (0s -> 1.0s): shatter & pull landing elements into center void
       landing.classList.add('void-suck');
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const W = window.innerWidth;
-      const H = window.innerHeight;
-      vortexCanvas.width = Math.floor(W * dpr);
-      vortexCanvas.height = Math.floor(H * dpr);
-      const ctx = vortexCanvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      setTimeout(() => {
+        // Phase 2 (1.0s -> 2.0s): play real blue vortex video full-screen
+        vortexOverlay.classList.remove('fading');
+        vortexOverlay.classList.add('active');
+        try {
+          vortexVideo.currentTime = 0;
+          const p = vortexVideo.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch {}
 
-      const cx = W / 2;
-      const cy = H / 2;
-      const maxR = Math.hypot(cx, cy) * 1.15;
-
-      // Spiral plasma particles pulled into the void center
-      const particles = Array.from({ length: 90 }, (_, i) => ({
-        angle: (Math.PI * 2 * i) / 90 + Math.random() * 0.4,
-        radius: maxR * (0.25 + Math.random() * 0.85),
-        speed: 0.045 + Math.random() * 0.055,
-        pull: 0.962 + Math.random() * 0.018,
-        size: 1.4 + Math.random() * 2.8,
-        hue: Math.random() > 0.3 ? '#c4b5fd' : '#ffffff'
-      }));
-
-      // Electric spiral arms
-      const arms = 9;
-      const DURATION = 1650;
-      const SWITCH_AT = 980;
-      let switched = false;
-      const start = performance.now();
-
-      vortexOverlay.classList.remove('fading');
-      vortexOverlay.classList.add('active');
-
-      function drawFrame(now) {
-        const t = now - start;
-        const p = Math.min(1, t / DURATION);
-
-        // Ease curve: rapid burst in, swirling pull, then clean shockwave fade out
-        const swirlPhase = Math.min(1, p / 0.62);
-        const exitPhase = Math.max(0, (p - 0.58) / 0.42);
-        const easedExit = 1 - Math.pow(1 - exitPhase, 3);
-
-        ctx.clearRect(0, 0, W, H);
-
-        // Deep dark violet void backdrop
-        const bgAlpha = exitPhase === 0
-          ? Math.min(0.96, swirlPhase * 1.25)
-          : (1 - easedExit) * 0.96;
-        const bgGrad = ctx.createRadialGradient(cx, cy, 8, cx, cy, maxR);
-        bgGrad.addColorStop(0, `rgba(14, 6, 36, ${bgAlpha})`);
-        bgGrad.addColorStop(0.38, `rgba(38, 16, 84, ${bgAlpha * 0.95})`);
-        bgGrad.addColorStop(0.75, `rgba(12, 8, 28, ${bgAlpha})`);
-        bgGrad.addColorStop(1, `rgba(5, 4, 14, ${bgAlpha})`);
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, W, H);
-
-        // Rotating electric spiral arms
-        ctx.save();
-        ctx.translate(cx, cy);
-        const rot = p * Math.PI * 3.8;
-        ctx.rotate(rot);
-
-        const armScale = exitPhase === 0
-          ? (0.28 + swirlPhase * 0.92)
-          : (1.2 + easedExit * 0.85);
-        const armAlpha = exitPhase === 0
-          ? Math.min(1, swirlPhase * 1.3)
-          : (1 - easedExit);
-
-        ctx.scale(armScale, armScale);
-        for (let i = 0; i < arms; i++) {
-          ctx.save();
-          ctx.rotate((Math.PI * 2 * i) / arms);
-
-          const grad = ctx.createLinearGradient(0, 0, maxR * 0.72, 0);
-          grad.addColorStop(0, `rgba(255, 255, 255, ${0.95 * armAlpha})`);
-          grad.addColorStop(0.18, `rgba(196, 181, 253, ${0.88 * armAlpha})`);
-          grad.addColorStop(0.45, `rgba(124, 58, 237, ${0.62 * armAlpha})`);
-          grad.addColorStop(0.82, `rgba(67, 56, 202, ${0.22 * armAlpha})`);
-          grad.addColorStop(1, 'rgba(30, 27, 75, 0)');
-
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          for (let s = 0; s <= 18; s++) {
-            const f = s / 18;
-            const r = f * maxR * 0.75;
-            const a = Math.pow(f, 1.35) * 2.15;
-            ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-          }
-          ctx.strokeStyle = grad;
-          ctx.lineWidth = 4 + (i % 3) * 3.5;
-          ctx.lineCap = 'round';
-          ctx.shadowColor = '#a78bfa';
-          ctx.shadowBlur = 18;
-          ctx.stroke();
-
-          ctx.restore();
-        }
-        ctx.restore();
-
-        // Swirling plasma sparks sucked into the void
-        for (const pt of particles) {
-          pt.angle += pt.speed * (1 + swirlPhase * 1.4);
-          if (exitPhase === 0) {
-            pt.radius *= pt.pull;
-          } else {
-            pt.radius += 16 * easedExit + 6;
-          }
-          const px = cx + Math.cos(pt.angle) * pt.radius;
-          const py = cy + Math.sin(pt.angle) * pt.radius;
-          const pAlpha = exitPhase === 0 ? Math.min(1, swirlPhase * 1.4) : (1 - easedExit);
-          ctx.beginPath();
-          ctx.arc(px, py, pt.size, 0, Math.PI * 2);
-          ctx.fillStyle = pt.hue;
-          ctx.globalAlpha = Math.max(0, pAlpha * 0.9);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-
-        // Bright electric core burst / black hole eye
-        const coreR = exitPhase === 0
-          ? 18 + Math.sin(p * Math.PI * 6) * 8 + swirlPhase * 28
-          : 46 + easedExit * maxR * 0.9;
-        const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR * 1.8);
-        if (exitPhase === 0) {
-          coreGrad.addColorStop(0, `rgba(255, 255, 255, ${0.98 * armAlpha})`);
-          coreGrad.addColorStop(0.28, `rgba(196, 181, 253, ${0.85 * armAlpha})`);
-          coreGrad.addColorStop(0.6, `rgba(109, 40, 217, ${0.42 * armAlpha})`);
-          coreGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        } else {
-          // Expanding shockwave ring revealing chat
-          coreGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-          coreGrad.addColorStop(0.65, `rgba(167, 139, 250, ${0.45 * (1 - easedExit)})`);
-          coreGrad.addColorStop(0.85, `rgba(255, 255, 255, ${0.65 * (1 - easedExit)})`);
-          coreGrad.addColorStop(1, 'rgba(109, 40, 217, 0)');
-        }
-        ctx.beginPath();
-        ctx.arc(cx, cy, coreR * 1.8, 0, Math.PI * 2);
-        ctx.fillStyle = coreGrad;
-        ctx.fill();
-
-        if (!switched && t >= SWITCH_AT) {
-          switched = true;
+        // Switch to chat window 1.0s after vortex video starts
+        setTimeout(() => {
           onEnterChat();
           landing.classList.remove('void-suck');
           chat.classList.remove('void-reveal');
           void chat.offsetWidth;
           chat.classList.add('void-reveal');
-        }
 
-        if (t < DURATION) {
-          requestAnimationFrame(drawFrame);
-        } else {
+          // Smooth fade-out so the reveal looks seamless
           vortexOverlay.classList.add('fading');
           setTimeout(() => {
             vortexOverlay.classList.remove('active', 'fading');
-            ctx.clearRect(0, 0, W, H);
+            try {
+              vortexVideo.pause();
+              vortexVideo.currentTime = 0;
+            } catch {}
             chat.classList.remove('void-reveal');
             vortexRunning = false;
-          }, 260);
-        }
-      }
-
-      requestAnimationFrame(drawFrame);
+          }, 380);
+        }, 1000);
+      }, 1000);
     }
 
     confirmStart.onclick = () => {
