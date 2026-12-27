@@ -852,9 +852,121 @@
       from { opacity: 0; transform: scale(0.94); filter: blur(4px); }
       to { opacity: 1; transform: scale(1); filter: blur(0); }
     }
+
+    /* Smooth staggered landing entrance (starts 0.5s after load) */
+    @keyframes introFadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.97);
+        filter: blur(4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0);
+      }
+    }
+
+    @keyframes introLogoPop {
+      0% {
+        opacity: 0;
+        transform: scale(0.68) translateY(10px);
+        filter: blur(6px);
+        box-shadow: 0 0 0 rgba(99, 102, 241, 0);
+      }
+      70% {
+        opacity: 1;
+        transform: scale(1.05) translateY(-2px);
+        filter: blur(0);
+        box-shadow: 0 14px 36px rgba(99, 102, 241, 0.52);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+        filter: blur(0);
+        box-shadow: 0 12px 30px rgba(79, 70, 229, 0.32);
+      }
+    }
+
+    @keyframes introHeaderDown {
+      from {
+        opacity: 0;
+        transform: translateY(-14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    body.intro-play header {
+      opacity: 0;
+      animation: introHeaderDown 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.5s forwards;
+    }
+
+    body.intro-play #landing .hero-logo {
+      opacity: 0;
+      animation: introLogoPop 0.68s cubic-bezier(0.2, 0.9, 0.3, 1.15) 0.54s forwards;
+    }
+
+    body.intro-play #landing .campus-tag {
+      opacity: 0;
+      animation: introFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.72s forwards;
+    }
+
+    body.intro-play #landing .hero h2 {
+      opacity: 0;
+      animation: introFadeUp 0.56s cubic-bezier(0.22, 1, 0.36, 1) 0.84s forwards;
+    }
+
+    body.intro-play #landing .hero p {
+      opacity: 0;
+      animation: introFadeUp 0.54s cubic-bezier(0.22, 1, 0.36, 1) 0.96s forwards;
+    }
+
+    body.intro-play #landing .feat:nth-child(1) {
+      opacity: 0;
+      animation: introFadeUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) 1.08s forwards;
+    }
+
+    body.intro-play #landing .feat:nth-child(2) {
+      opacity: 0;
+      animation: introFadeUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) 1.18s forwards;
+    }
+
+    body.intro-play #landing .feat:nth-child(3) {
+      opacity: 0;
+      animation: introFadeUp 0.48s cubic-bezier(0.22, 1, 0.36, 1) 1.28s forwards;
+    }
+
+    body.intro-play #landing .cta-btn {
+      opacity: 0;
+      animation: introFadeUp 0.56s cubic-bezier(0.22, 1, 0.36, 1) 1.38s forwards;
+    }
+
+    body.intro-play #landing .disclaimer {
+      opacity: 0;
+      animation: introFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 1.5s forwards;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      body.intro-play header,
+      body.intro-play #landing .hero-logo,
+      body.intro-play #landing .campus-tag,
+      body.intro-play #landing .hero h2,
+      body.intro-play #landing .hero p,
+      body.intro-play #landing .feat,
+      body.intro-play #landing .cta-btn,
+      body.intro-play #landing .disclaimer {
+        opacity: 1 !important;
+        animation: none !important;
+        transform: none !important;
+        filter: none !important;
+      }
+    }
   </style>
 </head>
-<body>
+<body class="intro-play">
   <!-- Real Blue Vortex Void Transition -->
   <div id="vortexOverlay" aria-hidden="true">
     <video id="vortexVideo" src="/vortex.mp4" muted playsinline preload="auto"></video>
@@ -1001,6 +1113,10 @@
         }));
       } catch {}
     }
+
+
+    // Clean up intro animation class once finished so vortex transition runs cleanly
+    setTimeout(() => document.body.classList.remove('intro-play'), 2150);
 
     const socket = io({ auth: { clientId: getOrCreateClientId() } });
     const landing = document.getElementById('landing');
