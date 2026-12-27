@@ -15,13 +15,13 @@
   <meta property="og:url" content="https://bgc-stranger.onrender.com/" />
   <meta property="og:title" content="BGC Stranger — Bakalia Government College" />
   <meta property="og:description" content="Anonymous 1-on-1 chat for Bakalia Government College students. No signup, no profile, no chat history." />
-  <meta property="og:image" content="https://bgc-stranger.onrender.com/reminder.png" />
+  <meta property="og:image" content="https://bgc-stranger.onrender.com/og-image.png" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="BGC Stranger — Bakalia Government College" />
   <meta name="twitter:description" content="Anonymous 1-on-1 chat for Bakalia Government College students. No signup, no profile, no chat history." />
-  <meta name="twitter:image" content="https://bgc-stranger.onrender.com/reminder.png" />
+  <meta name="twitter:image" content="https://bgc-stranger.onrender.com/og-image.png" />
 
   <!-- Structured Data -->
   <script type="application/ld+json">
@@ -678,10 +678,102 @@
     }
 
     .msg-row {
+      position: relative;
       display: flex;
       align-items: center;
       gap: 6px;
       width: 100%;
+    }
+
+    .msg-row.has-reaction {
+      margin-bottom: 12px;
+    }
+
+    .msg-row .msg {
+      position: relative;
+    }
+
+    .react-bar {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      display: none;
+      align-items: center;
+      gap: 2px;
+      padding: 5px 8px;
+      border-radius: 999px;
+      background: rgba(24, 24, 27, 0.96);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      z-index: 25;
+      animation: pop 0.14s ease-out;
+    }
+
+    .react-bar.flip-down {
+      bottom: auto;
+      top: calc(100% + 6px);
+    }
+
+    .msg-row.me-row .react-bar {
+      right: 0;
+    }
+
+    .msg-row.stranger-row .react-bar {
+      left: 0;
+    }
+
+    .msg-row.show-reply .react-bar {
+      display: inline-flex;
+    }
+
+    .react-emoji-btn {
+      width: 34px;
+      height: 34px;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      font-size: 1.25rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    .react-emoji-btn:hover,
+    .react-emoji-btn:active {
+      transform: scale(1.2);
+      background: rgba(148, 163, 184, 0.18);
+    }
+
+    .react-emoji-btn.active {
+      background: rgba(59, 130, 246, 0.3);
+    }
+
+    .msg-reactions {
+      position: absolute;
+      bottom: -12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      font-size: 0.78rem;
+      line-height: 1.3;
+      color: #f8fafc;
+      user-select: none;
+      z-index: 4;
+    }
+
+    .msg.me .msg-reactions {
+      right: 8px;
+    }
+
+    .msg.stranger .msg-reactions {
+      left: 8px;
     }
 
     .msg-row.me-row {
@@ -1714,6 +1806,45 @@
 
     cancelReplyBtn.onclick = clearReplyTarget;
 
+    const REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+    const msgReactions = new Map();
+
+    function renderMessageReaction(msgId) {
+      if (!msgId) return;
+      const bubble = messagesEl.querySelector(`.msg[data-msg-id="${CSS.escape(msgId)}"]`);
+      if (!bubble) return;
+      const row = bubble.closest('.msg-row');
+      const state = msgReactions.get(msgId) || { me: null, stranger: null };
+      const existing = bubble.querySelector('.msg-reactions');
+      if (existing) existing.remove();
+
+      const counts = new Map();
+      if (state.me) counts.set(state.me, (counts.get(state.me) || 0) + 1);
+      if (state.stranger) counts.set(state.stranger, (counts.get(state.stranger) || 0) + 1);
+
+      if (counts.size > 0) {
+        const pill = document.createElement('span');
+        pill.className = 'msg-reactions';
+        const parts = [];
+        let total = 0;
+        counts.forEach((c, em) => {
+          parts.push(em);
+          total += c;
+        });
+        pill.textContent = parts.join('') + (total > 1 && counts.size === 1 ? ` ${total}` : '');
+        bubble.appendChild(pill);
+        if (row) row.classList.add('has-reaction');
+      } else {
+        if (row) row.classList.remove('has-reaction');
+      }
+
+      if (row) {
+        row.querySelectorAll('.react-emoji-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.emoji === state.me);
+        });
+      }
+    }
+
     function hideAllReplyButtons(exceptRow = null) {
       messagesEl.querySelectorAll('.msg-row.show-reply').forEach((r) => {
         if (r !== exceptRow) r.classList.remove('show-reply');
@@ -1849,6 +1980,14 @@
             if (!isMatched || e.target.closest('.reply-quote')) return;
             const willShow = !row.classList.contains('show-reply');
             hideAllReplyButtons(row);
+            if (willShow) {
+              const bar = row.querySelector('.react-bar');
+              if (bar) {
+                const msgRect = row.getBoundingClientRect();
+                const boxRect = messagesEl.getBoundingClientRect();
+                bar.classList.toggle('flip-down', (msgRect.top - boxRect.top) < 58);
+              }
+            }
             row.classList.toggle('show-reply', willShow);
           });
 
@@ -1863,6 +2002,28 @@
             hideAllReplyButtons();
             setReplyTarget(replyTarget);
           };
+
+          const reactBar = document.createElement('div');
+          reactBar.className = 'react-bar';
+          reactBar.setAttribute('role', 'toolbar');
+          reactBar.setAttribute('aria-label', 'Message reactions');
+          REACTION_EMOJIS.forEach((em) => {
+            const eb = document.createElement('button');
+            eb.type = 'button';
+            eb.className = 'react-emoji-btn';
+            eb.dataset.emoji = em;
+            eb.textContent = em;
+            eb.setAttribute('aria-label', `React ${em}`);
+            eb.onclick = (e) => {
+              e.stopPropagation();
+              const cur = msgReactions.get(msgId) || { me: null, stranger: null };
+              const nextEmoji = cur.me === em ? null : em;
+              socket.emit('react', { msgId, emoji: nextEmoji });
+              hideAllReplyButtons();
+            };
+            reactBar.appendChild(eb);
+          });
+          row.appendChild(reactBar);
 
           if (cls === 'me') {
             row.appendChild(rBtn);
@@ -1891,6 +2052,7 @@
       if (document.visibilityState !== 'visible') return;
       socket.emit('mark_seen', { ids: unseenIds });
       unseenIds = [];
+      msgReactions.clear();
     }
 
     document.addEventListener('visibilitychange', flushSeenReceipts);
@@ -2236,6 +2398,15 @@
         unseenIds.push(id);
         flushSeenReceipts();
       }
+    });
+
+    socket.on('message_reaction', (payload) => {
+      if (!payload || typeof payload.msgId !== 'string') return;
+      const cur = msgReactions.get(payload.msgId) || { me: null, stranger: null };
+      const who = payload.from === 'me' ? 'me' : 'stranger';
+      cur[who] = payload.emoji || null;
+      msgReactions.set(payload.msgId, cur);
+      renderMessageReaction(payload.msgId);
     });
 
     socket.on('messages_seen', (payload) => {
