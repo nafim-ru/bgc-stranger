@@ -902,23 +902,41 @@
       cursor: not-allowed;
     }
 
-    /* Seamless Connected Wormhole Vortex Transition */
+    /* Seamless Responsive Wormhole Vortex Transition (PC + Mobile) */
     #vortexOverlay {
       position: fixed;
       inset: 0;
       z-index: 1;
-      background: radial-gradient(circle at 50% 50%, rgba(2, 6, 23, 0.92) 0%, rgba(2, 6, 23, 0.72) 55%, rgba(2, 6, 23, 0.95) 100%);
+      background:
+        radial-gradient(circle at 50% 50%, rgba(14, 30, 68, 0.55) 0%, rgba(5, 9, 20, 0.92) 48%, #030712 100%);
       display: none;
       align-items: center;
       justify-content: center;
       opacity: 0;
       pointer-events: none;
       overflow: hidden;
-      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #vortexOverlay::before {
+      content: '';
+      position: absolute;
+      width: min(92vw, 92vh);
+      height: min(92vw, 92vh);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.24) 0%, rgba(99, 102, 241, 0.1) 42%, transparent 72%);
+      transform: scale(0.4);
+      opacity: 0;
+      transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.6s ease;
     }
 
     #vortexOverlay.active {
       display: flex;
+      opacity: 1;
+    }
+
+    #vortexOverlay.active::before {
+      transform: scale(1.18);
       opacity: 1;
     }
 
@@ -928,45 +946,61 @@
     }
 
     #vortexVideo {
-      width: 100%;
-      height: 100%;
+      position: relative;
+      /* Mobile portrait: fill screen naturally; PC widescreen: keep full uncropped circular portal! */
+      width: 100vw;
+      height: 100dvh;
       object-fit: cover;
+      object-position: center center;
       mix-blend-mode: screen;
       transform: scale(0.32);
       opacity: 0;
       will-change: transform, opacity;
       transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1),
-                  opacity 0.52s ease-out;
-      -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 58%, rgba(0, 0, 0, 0.55) 78%, transparent 100%);
-      mask-image: radial-gradient(circle at 50% 50%, #000 58%, rgba(0, 0, 0, 0.55) 78%, transparent 100%);
+                  opacity 0.55s ease-out;
+      -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 50%, rgba(0, 0, 0, 0.6) 72%, transparent 98%);
+      mask-image: radial-gradient(circle at 50% 50%, #000 50%, rgba(0, 0, 0, 0.6) 72%, transparent 98%);
+    }
+
+    /* Desktop / Landscape: keep full wormhole spiral crisp & uncropped inside a feathered cosmic portal */
+    @media (min-aspect-ratio: 4/5) {
+      #vortexVideo {
+        width: min(92vh, 860px);
+        height: min(92vh, 860px);
+        border-radius: 50%;
+        object-fit: cover;
+        object-position: center center;
+        -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 44%, rgba(0, 0, 0, 0.75) 62%, rgba(0, 0, 0, 0.25) 78%, transparent 96%);
+        mask-image: radial-gradient(circle at 50% 50%, #000 44%, rgba(0, 0, 0, 0.75) 62%, rgba(0, 0, 0, 0.25) 78%, transparent 96%);
+      }
     }
 
     #vortexOverlay.active #vortexVideo {
-      transform: scale(1.08);
+      transform: scale(1.06);
       opacity: 0.96;
     }
 
     #vortexOverlay.dive #vortexVideo {
-      transform: scale(2.85);
+      transform: scale(2.65);
       opacity: 0;
-      transition: transform 0.9s cubic-bezier(0.55, 0.04, 0.85, 0.35),
-                  opacity 0.72s ease-in;
+      transition: transform 0.88s cubic-bezier(0.55, 0.04, 0.85, 0.35),
+                  opacity 0.7s ease-in;
     }
 
-    /* Keep landing above vortex while elements physically spiral into center */
+    /* Float landing elements seamlessly over the open wormhole */
     body.void-active header {
-      transition: opacity 0.7s ease-in, transform 0.78s cubic-bezier(0.5, 0.04, 0.9, 0.3);
+      transition: opacity 0.62s ease-in, transform 0.72s cubic-bezier(0.5, 0.04, 0.9, 0.3);
       opacity: 0;
-      transform: translateY(-28px) scale(0.92);
+      transform: translateY(-24px) scale(0.94);
     }
 
     body.void-active .app {
       z-index: 5;
-      background: rgba(15, 23, 42, 0.18);
-      border-color: rgba(148, 163, 184, 0.04);
+      background: transparent;
+      border-color: transparent;
       backdrop-filter: blur(0px);
       -webkit-backdrop-filter: blur(0px);
-      transition: background 0.55s ease, border-color 0.55s ease, backdrop-filter 0.55s ease;
+      transition: background 0.45s ease, border-color 0.45s ease, backdrop-filter 0.45s ease;
     }
 
     #landing {
@@ -985,17 +1019,17 @@
     }
 
     #chat.void-emerge {
-      animation: voidChatEmerge 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: voidChatEmerge 0.74s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     @keyframes voidChatEmerge {
       0% {
         opacity: 0;
-        transform: scale(0.76);
+        transform: scale(0.8);
         filter: blur(10px);
       }
-      60% {
-        opacity: 0.96;
+      65% {
+        opacity: 0.97;
         filter: blur(1px);
       }
       100% {
