@@ -907,27 +907,14 @@
       position: fixed;
       inset: 0;
       z-index: 1;
-      background:
-        radial-gradient(circle at 50% 50%, rgba(14, 30, 68, 0.55) 0%, rgba(5, 9, 20, 0.92) 48%, #030712 100%);
+      background: transparent;
       display: none;
       align-items: center;
       justify-content: center;
       opacity: 0;
       pointer-events: none;
       overflow: hidden;
-      transition: opacity 0.45s ease;
-    }
-
-    #vortexOverlay::before {
-      content: '';
-      position: absolute;
-      width: min(92vw, 92vh);
-      height: min(92vw, 92vh);
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(59, 130, 246, 0.24) 0%, rgba(99, 102, 241, 0.1) 42%, transparent 72%);
-      transform: scale(0.4);
-      opacity: 0;
-      transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.6s ease;
+      transition: opacity 0.4s ease;
     }
 
     #vortexOverlay.active {
@@ -935,59 +922,12 @@
       opacity: 1;
     }
 
-    #vortexOverlay.active::before {
-      transform: scale(1.18);
-      opacity: 1;
+    #vortexCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
     }
 
-    #vortexOverlay.dive {
-      opacity: 0;
-      transition: opacity 0.55s ease 0.2s;
-    }
-
-    #vortexVideo {
-      position: relative;
-      /* Mobile portrait: fill screen naturally; PC widescreen: keep full uncropped circular portal! */
-      width: 100vw;
-      height: 100dvh;
-      object-fit: cover;
-      object-position: center center;
-      mix-blend-mode: screen;
-      transform: scale(0.72);
-      opacity: 0;
-      will-change: transform, opacity;
-      transition: transform 1s cubic-bezier(0.22, 1, 0.36, 1),
-                  opacity 0.5s ease;
-      -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 50%, rgba(0, 0, 0, 0.6) 72%, transparent 98%);
-      mask-image: radial-gradient(circle at 50% 50%, #000 50%, rgba(0, 0, 0, 0.6) 72%, transparent 98%);
-    }
-
-    /* Desktop / Landscape: keep full wormhole spiral crisp & uncropped inside a feathered cosmic portal */
-    @media (min-aspect-ratio: 4/5) {
-      #vortexVideo {
-        width: min(92vh, 860px);
-        height: min(92vh, 860px);
-        border-radius: 50%;
-        object-fit: cover;
-        object-position: center center;
-        -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 44%, rgba(0, 0, 0, 0.75) 62%, rgba(0, 0, 0, 0.25) 78%, transparent 96%);
-        mask-image: radial-gradient(circle at 50% 50%, #000 44%, rgba(0, 0, 0, 0.75) 62%, rgba(0, 0, 0, 0.25) 78%, transparent 96%);
-      }
-    }
-
-    #vortexOverlay.active #vortexVideo {
-      transform: scale(1.06);
-      opacity: 0.96;
-    }
-
-    #vortexOverlay.dive #vortexVideo {
-      transform: scale(2.1);
-      opacity: 0;
-      transition: transform 0.8s cubic-bezier(0.45, 0, 0.55, 1),
-                  opacity 0.55s ease 0.2s;
-    }
-
-    /* Float landing elements seamlessly over the open wormhole */
     header {
       transition: opacity 0.45s ease, transform 0.45s ease;
     }
@@ -1155,7 +1095,7 @@
 <body class="intro-play">
   <!-- Real Blue Vortex Void Transition -->
   <div id="vortexOverlay" aria-hidden="true">
-    <video id="vortexVideo" src="/vortex.mp4" muted playsinline preload="auto"></video>
+    <canvas id="vortexCanvas"></canvas>
   </div>
 
   <div class="app">
@@ -1956,7 +1896,83 @@
     };
 
     const vortexOverlay = document.getElementById('vortexOverlay');
-    const vortexVideo = document.getElementById('vortexVideo');
+    const vortexCanvas = document.getElementById('vortexCanvas');
+    const gl = vortexCanvas.getContext('webgl', { premultipliedAlpha: true });
+    let timeLoc, resLoc, openLoc, frameId;
+
+    if (gl) {
+      const prog = gl.createProgram();
+      [[gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'],
+       [gl.FRAGMENT_SHADER, `
+        precision mediump float;
+        uniform vec2 res; uniform float time, reveal;
+        float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float noise(vec2 p){
+          vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+          return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + 1.), f.x), f.y);
+        }
+        void main(){
+          vec2 uv = (gl_FragCoord.xy - .5 * res) / min(res.x, res.y);
+          float r = length(uv) + .001;
+          float a = atan(uv.y, uv.x) + 2.4 * log(r) + time * 2.2;
+          vec2 ring = vec2(cos(a), sin(a));
+          float wide = noise(ring * 3. + r * 1.5 - time);
+          float thin = noise(ring * 11. + r * 3. - time * 2.);
+          float streak = pow(wide, 3.) + pow(thin, 6.) * 1.4;
+          vec3 col = vec3(.012, .004, .03)
+                   + vec3(.42, .24, .95) * streak * smoothstep(.02, .3, r)
+                   + vec3(.85, .8, 1.) * pow(streak, 3.) * .5;
+          float burst = exp(-time * 3.5);
+          col += vec3(.7, .55, 1.) * (.012 / r + burst * .09 / r);
+          col += vec3(.8, .7, 1.) * exp(-pow((r - time * 1.6) * 14., 2.)) * burst * 2.;
+          col *= smoothstep(0., .09, r) * .7 + .3;
+          float far = length(res) / min(res.x, res.y) * .5;
+          float ink = noise(uv * 5. + time) * .35 + noise(uv * 13.) * .12;
+          float edge = reveal * (far + .6) - .15;
+          float alpha = smoothstep(edge - .08, edge + .08, r + ink - .15);
+          if (reveal <= 0.) alpha = 1.;
+          col += vec3(.5, .3, 1.) * alpha * (1. - alpha) * 2.;
+          gl_FragColor = vec4(col * alpha, alpha);
+        }`]].forEach(([type, src]) => {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        gl.attachShader(prog, sh);
+      });
+      gl.linkProgram(prog);
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      timeLoc = gl.getUniformLocation(prog, 'time');
+      resLoc = gl.getUniformLocation(prog, 'res');
+      openLoc = gl.getUniformLocation(prog, 'reveal');
+    }
+
+    let revealStart = 0;
+    function drawVortex(start) {
+      const now = performance.now();
+      const open = revealStart ? Math.min((now - revealStart) / 800, 1) : 0;
+      if (gl && timeLoc) {
+        const scale = Math.min(window.devicePixelRatio || 1, 1.5);
+        const w = Math.round(window.innerWidth * scale);
+        const h = Math.round(window.innerHeight * scale);
+        if (vortexCanvas.width !== w || vortexCanvas.height !== h) {
+          vortexCanvas.width = w;
+          vortexCanvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+        gl.uniform2f(resLoc, w, h);
+        gl.uniform1f(timeLoc, (now - start) / 1000);
+        gl.uniform1f(openLoc, open * open * (3 - 2 * open));
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      } else {
+        vortexOverlay.style.background = '#0b0618';
+        if (revealStart) vortexOverlay.style.opacity = 1 - open;
+      }
+      frameId = requestAnimationFrame(() => drawVortex(start));
+    }
     let vortexRunning = false;
 
     function playVortexTransition(onEnterChat) {
@@ -1971,16 +1987,12 @@
 
       // Step 1: Open the real wormhole right BEHIND the live landing elements
       document.body.classList.add('void-active');
-      vortexOverlay.classList.remove('dive');
       vortexOverlay.style.display = 'flex';
       void vortexOverlay.offsetWidth;
       vortexOverlay.classList.add('active');
 
-      try {
-        vortexVideo.currentTime = 0;
-        const p = vortexVideo.play();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      } catch {}
+      revealStart = 0;
+      drawVortex(performance.now());
 
       // Step 2: draw the landing content gently into the eye, nearest first
       const cx = window.innerWidth / 2;
@@ -2009,13 +2021,14 @@
         onEnterChat();
         animations.forEach((a) => a.cancel());
         chat.classList.add('void-emerge');
-        vortexOverlay.classList.add('dive');
+        vortexOverlay.style.zIndex = '20';
+        revealStart = performance.now();
         document.body.classList.remove('void-active');
 
         setTimeout(() => {
-          vortexOverlay.classList.remove('active', 'dive');
-          vortexOverlay.style.display = 'none';
-          vortexVideo.pause();
+          cancelAnimationFrame(frameId);
+          vortexOverlay.classList.remove('active');
+          vortexOverlay.removeAttribute('style');
           chat.classList.remove('void-emerge');
           vortexRunning = false;
         }, 850);
