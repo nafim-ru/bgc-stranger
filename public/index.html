@@ -915,7 +915,7 @@
       opacity: 0;
       pointer-events: none;
       overflow: hidden;
-      transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 0.45s ease;
     }
 
     #vortexOverlay::before {
@@ -942,7 +942,7 @@
 
     #vortexOverlay.dive {
       opacity: 0;
-      transition: opacity 0.72s cubic-bezier(0.4, 0, 0.2, 1);
+      transition: opacity 0.55s ease 0.2s;
     }
 
     #vortexVideo {
@@ -953,11 +953,11 @@
       object-fit: cover;
       object-position: center center;
       mix-blend-mode: screen;
-      transform: scale(0.32);
+      transform: scale(0.72);
       opacity: 0;
       will-change: transform, opacity;
-      transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1),
-                  opacity 0.55s ease-out;
+      transition: transform 1s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.5s ease;
       -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 50%, rgba(0, 0, 0, 0.6) 72%, transparent 98%);
       mask-image: radial-gradient(circle at 50% 50%, #000 50%, rgba(0, 0, 0, 0.6) 72%, transparent 98%);
     }
@@ -981,36 +981,42 @@
     }
 
     #vortexOverlay.dive #vortexVideo {
-      transform: scale(2.65);
+      transform: scale(2.1);
       opacity: 0;
-      transition: transform 0.88s cubic-bezier(0.55, 0.04, 0.85, 0.35),
-                  opacity 0.7s ease-in;
+      transition: transform 0.8s cubic-bezier(0.45, 0, 0.55, 1),
+                  opacity 0.55s ease 0.2s;
     }
 
     /* Float landing elements seamlessly over the open wormhole */
+    header {
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .app {
+      transition: background-color 0.5s ease, border-color 0.5s ease;
+    }
+
     body.void-active header {
-      transition: opacity 0.62s ease-in, transform 0.72s cubic-bezier(0.5, 0.04, 0.9, 0.3);
       opacity: 0;
-      transform: translateY(-24px) scale(0.94);
+      transform: translateY(-12px);
     }
 
     body.void-active .app {
       z-index: 5;
       background: transparent;
       border-color: transparent;
-      backdrop-filter: blur(0px);
-      -webkit-backdrop-filter: blur(0px);
-      transition: background 0.45s ease, border-color 0.45s ease, backdrop-filter 0.45s ease;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    body.void-active #landing {
+      overflow: hidden;
+      pointer-events: none;
     }
 
     #landing {
       position: relative;
       z-index: 6;
-    }
-
-    #landing .void-piece {
-      transform-origin: center center;
-      will-change: transform, opacity, filter;
     }
 
     #chat {
@@ -1019,23 +1025,17 @@
     }
 
     #chat.void-emerge {
-      animation: voidChatEmerge 0.74s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: voidChatEmerge 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
     }
 
     @keyframes voidChatEmerge {
-      0% {
+      from {
         opacity: 0;
-        transform: scale(0.8);
-        filter: blur(10px);
+        transform: scale(0.95) translateY(10px);
       }
-      65% {
-        opacity: 0.97;
-        filter: blur(1px);
-      }
-      100% {
+      to {
         opacity: 1;
-        transform: scale(1);
-        filter: blur(0);
+        transform: none;
       }
     }
 
@@ -1982,66 +1982,44 @@
         if (p && typeof p.catch === 'function') p.catch(() => {});
       } catch {}
 
-      // Step 2: Pull EVERY landing element along its exact vector straight into the black hole eye
+      // Step 2: draw the landing content gently into the eye, nearest first
       const cx = window.innerWidth / 2;
       const cy = window.innerHeight / 2;
-      const pieces = Array.from(landing.querySelectorAll('.hero-logo, .campus-tag, .hero h2, .hero p, .feat, .cta-btn, .disclaimer'));
+      const animations = Array.from(landing.querySelectorAll('.hero-logo, .campus-tag, .hero h2, .hero p, .feat, .cta-btn, .disclaimer'))
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          const dx = cx - (r.left + r.width / 2);
+          const dy = cy - (r.top + r.height / 2);
+          return { el, dx, dy, dist: Math.hypot(dx, dy) };
+        })
+        .sort((a, b) => a.dist - b.dist)
+        .map(({ el, dx, dy }, i) => el.animate([
+          { transform: 'none', opacity: 1 },
+          { transform: `translate(${dx * 0.35}px, ${dy * 0.35}px) rotate(8deg) scale(0.75)`, opacity: 0.8, offset: 0.5 },
+          { transform: `translate(${dx}px, ${dy}px) rotate(24deg) scale(0.1)`, opacity: 0 }
+        ], {
+          duration: 680,
+          delay: 100 + i * 28,
+          easing: 'cubic-bezier(0.5, 0, 0.75, 0.4)',
+          fill: 'forwards'
+        }));
 
-      // Sort by distance from center so inner elements get pulled slightly earlier (natural gravity!)
-      const measured = pieces.map((el) => {
-        const r = el.getBoundingClientRect();
-        const ex = r.left + r.width / 2;
-        const ey = r.top + r.height / 2;
-        const dx = cx - ex;
-        const dy = cy - ey;
-        const dist = Math.hypot(dx, dy);
-        return { el, dx, dy, dist };
-      }).sort((a, b) => a.dist - b.dist);
-
-      measured.forEach((item, idx) => {
-        const { el, dx, dy } = item;
-        const delay = 80 + idx * 45;
-        const spin = (idx % 2 === 0 ? 1 : -1) * (190 + (idx % 3) * 65);
-        const skew = (idx % 2 === 0 ? 1 : -1) * 14;
-        el.classList.add('void-piece');
-        el.style.transition = `transform 0.92s cubic-bezier(0.55, 0.03, 0.88, 0.25) ${delay}ms, opacity 0.82s ease-in ${delay + 90}ms, filter 0.85s ease-in ${delay}ms`;
-        requestAnimationFrame(() => {
-          el.style.transform = `translate(${dx}px, ${dy}px) rotate(${spin}deg) skew(${skew}deg) scale(0.03)`;
-          el.style.opacity = '0';
-          el.style.filter = 'blur(6px)';
-        });
-      });
-
-      // Step 3: After 1.15s (once elements are swallowed into the eye), dive through & emerge into chat!
-      setTimeout(() => {
+      // Step 3: only after every piece is gone, dive through while the chat fades in
+      Promise.all(animations.map((a) => a.finished.catch(() => {}))).then(() => {
         onEnterChat();
-
-        // Clean up inline transforms on landing elements for next time
-        measured.forEach(({ el }) => {
-          el.classList.remove('void-piece');
-          el.style.transition = '';
-          el.style.transform = '';
-          el.style.opacity = '';
-          el.style.filter = '';
-        });
-
-        document.body.classList.remove('void-active');
-        chat.classList.remove('void-emerge');
-        void chat.offsetWidth;
+        animations.forEach((a) => a.cancel());
         chat.classList.add('void-emerge');
-
         vortexOverlay.classList.add('dive');
+        document.body.classList.remove('void-active');
+
         setTimeout(() => {
           vortexOverlay.classList.remove('active', 'dive');
           vortexOverlay.style.display = 'none';
-          try {
-            vortexVideo.pause();
-            vortexVideo.currentTime = 0;
-          } catch {}
+          vortexVideo.pause();
           chat.classList.remove('void-emerge');
           vortexRunning = false;
-        }, 780);
-      }, 1150);
+        }, 850);
+      });
     }
 
     confirmStart.onclick = () => {
