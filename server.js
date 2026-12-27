@@ -69,6 +69,33 @@ const syncSocketTimer = (socket, action = 'sync') => {
   return { date: getDhakaDateKey(), usedSec: maxUsed };
 };
 
+const onlineByClientId = new Map(); // clientId -> Set<socketId>
+
+const getPrimaryClientId = (socket) => {
+  const cid = socket.handshake.auth && socket.handshake.auth.clientId;
+  if (typeof cid === 'string' && cid.length >= 6 && cid.length <= 64) return cid;
+  return socket.id;
+};
+
+const isClientOnline = (cid) => {
+  const s = onlineByClientId.get(cid);
+  return Boolean(s && s.size > 0);
+};
+
+const findOnlineSocketByClientId = (cid) => {
+  const s = onlineByClientId.get(cid);
+  if (!s) return null;
+  for (const sid of s) {
+    const sock = io.sockets.sockets.get(sid);
+    if (sock && sock.connected) return sock;
+  }
+  return null;
+};
+
+const broadcastFriendStatus = (cid, online) => {
+  io.emit('friend_status_changed', { clientId: cid, online });
+};
+
 const getOnlineCount = () => io.engine.clientsCount || 0;
 
 const getClientKey = (socket) => {
@@ -142,6 +169,80 @@ io.on('connection', (socket) => {
   const initState = syncSocketTimer(socket, 'join');
   socket.emit('timer_sync', initState);
 
+  const clientId = getPrimaryClientId(socket);
+  socket.clientId = clientId;
+  if (!onlineByClientId.has(clientId)) onlineByClientId.set(clientId, new Set());
+  const wasOnline = onlineByClientId.get(clientId).size > 0;
+  onlineByClientId.get(clientId).add(socket.id);
+  if (!wasOnline) broadcastFriendStatus(clientId, true);
+
+  socket.on('check_friends_status', (ids) => {
+    if (!Array.isArray(ids)) return;
+    const statusMap = {};
+    for (const id of ids.slice(0, 100)) {
+      if (typeof id === 'string' && id.length <= 64) {
+        statusMap[id] = isClientOnline(id);
+      }
+    }
+    socket.emit('friends_status', statusMap);
+  });
+
+  socket.on('friend_request', () => {
+    const p = socket.partner;
+    if (!p || !p.connected) return;
+    if (p.clientId === socket.clientId) return;
+    p.emit('friend_request_received', { fromClientId: socket.clientId });
+    socket.emit('moderation_notice', { type: 'info', message: 'Friend request sent!' });
+  });
+
+  socket.on('friend_request_response', (payload) => {
+    const p = socket.partner;
+    if (!p || !p.connected || !payload) return;
+    const accepted = Boolean(payload.accepted);
+    if (accepted) {
+      socket.emit('friend_request_accepted', { friendClientId: p.clientId });
+      p.emit('friend_request_accepted', { friendClientId: socket.clientId });
+    } else {
+      p.emit('moderation_notice', { type: 'info', message: 'Friend request declined.' });
+    }
+  });
+
+  socket.on('friend_chat_invite', (payload) => {
+    if (isBanned(socket) || !payload || typeof payload.targetClientId !== 'string') return;
+    const target = findOnlineSocketByClientId(payload.targetClientId);
+    if (!target || target.id === socket.id) {
+      socket.emit('friend_invite_error', { message: 'Your friend is offline right now.' });
+      return;
+    }
+    if (target.partner) {
+      socket.emit('friend_invite_error', { message: 'Your friend is currently busy in another chat.' });
+      return;
+    }
+    target.emit('friend_chat_invite_received', { fromClientId: socket.clientId });
+    socket.emit('friend_invite_sent', { targetClientId: target.clientId });
+  });
+
+  socket.on('friend_chat_invite_response', (payload) => {
+    if (!payload || typeof payload.fromClientId !== 'string') return;
+    const sender = findOnlineSocketByClientId(payload.fromClientId);
+    if (!sender) {
+      if (payload.accepted) {
+        socket.emit('friend_invite_error', { message: 'Your friend went offline.' });
+      }
+      return;
+    }
+    if (!payload.accepted) {
+      sender.emit('friend_invite_error', { message: 'Friend declined the chat invite.' });
+      return;
+    }
+    unpair(socket);
+    unpair(sender);
+    socket.partner = sender;
+    sender.partner = socket;
+    socket.emit('matched', { partnerClientId: sender.clientId, isFriendChat: true });
+    sender.emit('matched', { partnerClientId: socket.clientId, isFriendChat: true });
+  });
+
 
   socket.on('find_partner', () => {
     if (isBanned(socket)) return;
@@ -151,8 +252,8 @@ io.on('connection', (socket) => {
       waitingUser = null;
       socket.partner = p;
       p.partner = socket;
-      socket.emit('matched');
-      p.emit('matched');
+      socket.emit('matched', { partnerClientId: p.clientId, isFriendChat: false });
+      p.emit('matched', { partnerClientId: socket.clientId, isFriendChat: false });
     } else {
       waitingUser = socket;
       socket.emit('waiting');
@@ -248,6 +349,14 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     if (socket.timerKeys) {
       syncSocketTimer(socket, 'leave');
+    }
+    if (socket.clientId && onlineByClientId.has(socket.clientId)) {
+      const set = onlineByClientId.get(socket.clientId);
+      set.delete(socket.id);
+      if (set.size === 0) {
+        onlineByClientId.delete(socket.clientId);
+        broadcastFriendStatus(socket.clientId, false);
+      }
     }
     recentLogs.delete(socket.id);
     unpair(socket);
