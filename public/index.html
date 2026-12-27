@@ -199,6 +199,131 @@
       transform: scale(1.06);
     }
 
+    .friends-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.14);
+      border: 1px solid rgba(99, 102, 241, 0.34);
+      color: #c7d2fe;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .friends-pill:hover {
+      background: rgba(99, 102, 241, 0.24);
+    }
+
+    .header-right {
+      gap: 5px;
+    }
+
+    .timer-pill {
+      padding: 5px 7px;
+      font-size: 0.7rem;
+    }
+
+    .online-pill {
+      padding: 5px 8px;
+      font-size: 0.72rem;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .brand-text h1 {
+      font-size: 0.92rem;
+    }
+
+    .brand-text span {
+      font-size: 0.68rem;
+    }
+
+    .friends-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 280px;
+      overflow-y: auto;
+      margin: 12px 0 16px;
+    }
+
+    .friend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid var(--border);
+    }
+
+    .friend-info {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: #ef4444;
+      box-shadow: 0 0 6px rgba(239, 68, 68, 0.55);
+    }
+
+    .status-dot.online {
+      background: #10b981;
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
+    }
+
+    .friend-name {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #f1f5f9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .friend-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .friends-empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+      padding: 18px 8px;
+      line-height: 1.5;
+    }
+
+    .modal-input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: #1e293b;
+      color: #fff;
+      font-size: 0.92rem;
+      outline: none;
+      margin-bottom: 14px;
+    }
+
+    .modal-input:focus {
+      border-color: var(--accent);
+    }
+
     .online-pill {
       display: flex;
       align-items: center;
@@ -985,9 +1110,10 @@
       </div>
       <div class="header-right">
         <div class="timer-pill" id="screenTimer" title="Today's screen time">00:00</div>
+        <button class="friends-pill" id="openFriendsBtn" type="button">Friends</button>
         <div class="online-pill">
           <span class="dot"></span>
-          <span id="online">0</span> online
+          <span id="online">0</span>
         </div>
       </div>
     </header>
@@ -1022,6 +1148,7 @@
       <div class="chat-bar">
         <span id="status">Connecting...</span>
         <div class="chat-actions">
+          <button class="mini-btn" id="addFriendBtn" disabled>+ Friend</button>
           <button class="mini-btn" id="reportBtn" disabled>Report</button>
           <button class="mini-btn danger" id="endBtn">End</button>
         </div>
@@ -1039,6 +1166,41 @@
         <button class="next-btn" id="nextBtn">Next</button>
         <input id="msgInput" type="text" placeholder="Type a message..." autocomplete="off" maxlength="500" disabled />
         <button class="send-btn" id="sendBtn" disabled>Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Friends List Modal -->
+  <div class="modal-bg" id="friendsModal">
+    <div class="modal">
+      <h3>Friends</h3>
+      <div class="friends-list" id="friendsList"></div>
+      <div class="modal-btns">
+        <button class="btn-cancel" id="closeFriendsBtn" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Name Your Friend Modal -->
+  <div class="modal-bg" id="nameFriendModal">
+    <div class="modal">
+      <h3>Name your new friend</h3>
+      <p>Pick a nickname to remember this friend in your list. Only you can see this name.</p>
+      <input class="modal-input" id="friendNameInput" type="text" maxlength="30" placeholder="e.g. Calculus Buddy" autocomplete="off" />
+      <div class="modal-btns">
+        <button class="btn-confirm" id="saveFriendNameBtn" type="button">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Incoming Friend Request / Chat Invite Modal -->
+  <div class="modal-bg" id="actionPromptModal">
+    <div class="modal">
+      <h3 id="actionPromptTitle">Friend Request</h3>
+      <p id="actionPromptText">Stranger wants to add you as a friend.</p>
+      <div class="modal-btns">
+        <button class="btn-cancel" id="actionDeclineBtn" type="button">Decline</button>
+        <button class="btn-confirm" id="actionAcceptBtn" type="button">Accept</button>
       </div>
     </div>
   </div>
@@ -1138,6 +1300,19 @@
     const screenTimerEl = document.getElementById('screenTimer');
     const reminderModal = document.getElementById('reminderModal');
     const closeReminderBtn = document.getElementById('closeReminderBtn');
+    const openFriendsBtn = document.getElementById('openFriendsBtn');
+    const friendsModal = document.getElementById('friendsModal');
+    const friendsListEl = document.getElementById('friendsList');
+    const closeFriendsBtn = document.getElementById('closeFriendsBtn');
+    const addFriendBtn = document.getElementById('addFriendBtn');
+    const nameFriendModal = document.getElementById('nameFriendModal');
+    const friendNameInput = document.getElementById('friendNameInput');
+    const saveFriendNameBtn = document.getElementById('saveFriendNameBtn');
+    const actionPromptModal = document.getElementById('actionPromptModal');
+    const actionPromptTitle = document.getElementById('actionPromptTitle');
+    const actionPromptText = document.getElementById('actionPromptText');
+    const actionDeclineBtn = document.getElementById('actionDeclineBtn');
+    const actionAcceptBtn = document.getElementById('actionAcceptBtn');
 
     let typingTimeout;
     let isMatched = false;
@@ -1148,6 +1323,11 @@
     let usedSec = loadScreenTimeSec();
     let sessionSec = 0;
     let lastReminderMinute = 0;
+    const FRIENDS_KEY = 'bgc_friends_v1';
+    let currentPartnerClientId = null;
+    let friendStatusMap = {};
+    let pendingFriendIdToName = null;
+    let pendingAction = null;
 
     const SINGLE_TICK_SVG = '<svg viewBox="0 0 16 11" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11.5 1.5L5.2 8.2L2.2 5.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     const DOUBLE_TICK_SVG = '<svg viewBox="0 0 18 11" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11.2 1.5L5.0 8.2L2.0 5.4" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.8 1.5L9.6 8.2L8.0 6.7" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -1217,6 +1397,180 @@
     renderScreenTime();
     setInterval(tickScreenTime, 1000);
     window.addEventListener('beforeunload', () => saveScreenTimeSec(usedSec));
+
+
+    function loadFriends() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(FRIENDS_KEY) || '[]');
+        return Array.isArray(arr) ? arr.filter((f) => f && f.id && f.name) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveFriends(list) {
+      try {
+        localStorage.setItem(FRIENDS_KEY, JSON.stringify(list));
+      } catch {}
+    }
+
+    function getFriendById(id) {
+      return loadFriends().find((f) => f.id === id) || null;
+    }
+
+    function updateAddFriendButton() {
+      if (!isMatched || !currentPartnerClientId) {
+        addFriendBtn.disabled = true;
+        addFriendBtn.textContent = '+ Friend';
+        return;
+      }
+      if (getFriendById(currentPartnerClientId)) {
+        addFriendBtn.disabled = true;
+        addFriendBtn.textContent = 'Friends ✓';
+      } else {
+        addFriendBtn.disabled = false;
+        addFriendBtn.textContent = '+ Friend';
+      }
+    }
+
+    function renderFriendsList() {
+      const list = loadFriends();
+      friendsListEl.innerHTML = '';
+      if (list.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'friends-empty';
+        empty.textContent = 'No friends saved yet. While chatting, tap "+ Friend" to add someone anonymously.';
+        friendsListEl.appendChild(empty);
+        return;
+      }
+
+      for (const f of list) {
+        const isOnline = Boolean(friendStatusMap[f.id]);
+        const row = document.createElement('div');
+        row.className = 'friend-item';
+
+        const info = document.createElement('div');
+        info.className = 'friend-info';
+
+        const dot = document.createElement('span');
+        dot.className = 'status-dot' + (isOnline ? ' online' : '');
+        dot.title = isOnline ? 'Online' : 'Offline';
+
+        const name = document.createElement('span');
+        name.className = 'friend-name';
+        name.textContent = f.name;
+
+        info.appendChild(dot);
+        info.appendChild(name);
+
+        const actions = document.createElement('div');
+        actions.className = 'friend-actions';
+
+        const chatBtn = document.createElement('button');
+        chatBtn.type = 'button';
+        chatBtn.className = 'mini-btn';
+        chatBtn.textContent = 'Chat';
+        chatBtn.disabled = !isOnline;
+        chatBtn.onclick = () => {
+          friendsModal.style.display = 'none';
+          socket.emit('friend_chat_invite', { targetClientId: f.id });
+        };
+
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'mini-btn danger';
+        rmBtn.textContent = '✕';
+        rmBtn.title = 'Remove friend';
+        rmBtn.onclick = () => {
+          if (!confirm(`Remove "${f.name}" from your friends list?`)) return;
+          const next = loadFriends().filter((item) => item.id !== f.id);
+          saveFriends(next);
+          renderFriendsList();
+          updateAddFriendButton();
+        };
+
+        actions.appendChild(chatBtn);
+        actions.appendChild(rmBtn);
+        row.appendChild(info);
+        row.appendChild(actions);
+        friendsListEl.appendChild(row);
+      }
+    }
+
+    openFriendsBtn.onclick = () => {
+      const list = loadFriends();
+      if (list.length > 0 && socket.connected) {
+        socket.emit('check_friends_status', list.map((f) => f.id));
+      }
+      renderFriendsList();
+      friendsModal.style.display = 'flex';
+    };
+
+    closeFriendsBtn.onclick = () => {
+      friendsModal.style.display = 'none';
+    };
+
+    addFriendBtn.onclick = () => {
+      if (!isMatched || !currentPartnerClientId) return;
+      if (getFriendById(currentPartnerClientId)) return;
+      addFriendBtn.disabled = true;
+      addFriendBtn.textContent = 'Sent...';
+      socket.emit('friend_request');
+    };
+
+    function openNameFriendModal(friendClientId) {
+      pendingFriendIdToName = friendClientId;
+      friendNameInput.value = '';
+      nameFriendModal.style.display = 'flex';
+      setTimeout(() => friendNameInput.focus(), 60);
+    }
+
+    function saveNamedFriend() {
+      if (!pendingFriendIdToName) return;
+      const entered = friendNameInput.value.trim().slice(0, 30) || 'Anonymous Friend';
+      const list = loadFriends();
+      const idx = list.findIndex((f) => f.id === pendingFriendIdToName);
+      if (idx >= 0) {
+        list[idx].name = entered;
+      } else {
+        list.push({ id: pendingFriendIdToName, name: entered });
+      }
+      saveFriends(list);
+      friendStatusMap[pendingFriendIdToName] = true;
+      pendingFriendIdToName = null;
+      nameFriendModal.style.display = 'none';
+      updateAddFriendButton();
+      if (friendsModal.style.display === 'flex') renderFriendsList();
+      if (chat.style.display === 'flex') {
+        addMsg(`Saved as "${entered}" in your Friends list!`, 'system');
+      }
+    }
+
+    saveFriendNameBtn.onclick = saveNamedFriend;
+    friendNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') saveNamedFriend();
+    });
+
+    function showActionPrompt(title, text, onAccept, onDecline) {
+      actionPromptTitle.textContent = title;
+      actionPromptText.textContent = text;
+      pendingAction = { onAccept, onDecline };
+      actionPromptModal.style.display = 'flex';
+    }
+
+    actionAcceptBtn.onclick = () => {
+      const act = pendingAction;
+      pendingAction = null;
+      actionPromptModal.style.display = 'none';
+      if (act && act.onAccept) act.onAccept();
+    };
+
+    actionDeclineBtn.onclick = () => {
+      const act = pendingAction;
+      pendingAction = null;
+      actionPromptModal.style.display = 'none';
+      if (act && act.onDecline) act.onDecline();
+    };
 
     function setReplyTarget(target) {
       if (!isMatched || !target || !target.id) return;
@@ -1429,9 +1783,11 @@
       sendBtn.disabled = !enabled;
       reportBtn.disabled = !enabled;
       if (!enabled) {
+        currentPartnerClientId = null;
         unseenIds = [];
         clearReplyTarget();
       }
+      updateAddFriendButton();
     }
 
     function clearTyping() {
@@ -1440,6 +1796,53 @@
     }
 
     socket.on('online_count', (n) => { onlineEl.textContent = n; });
+
+    socket.on('friends_status', (map) => {
+      if (map && typeof map === 'object') {
+        friendStatusMap = { ...friendStatusMap, ...map };
+        if (friendsModal.style.display === 'flex') renderFriendsList();
+      }
+    });
+
+    socket.on('friend_status_changed', (data) => {
+      if (!data || !data.clientId) return;
+      friendStatusMap[data.clientId] = Boolean(data.online);
+      if (friendsModal.style.display === 'flex') renderFriendsList();
+    });
+
+    socket.on('friend_request_received', () => {
+      showActionPrompt(
+        'Friend Request',
+        'Your chat partner wants to add you as an anonymous friend!',
+        () => socket.emit('friend_request_response', { accepted: true }),
+        () => socket.emit('friend_request_response', { accepted: false })
+      );
+    });
+
+    socket.on('friend_request_accepted', (data) => {
+      if (!data || !data.friendClientId) return;
+      openNameFriendModal(data.friendClientId);
+    });
+
+    socket.on('friend_chat_invite_received', (data) => {
+      if (!data || !data.fromClientId) return;
+      const friend = getFriendById(data.fromClientId);
+      const displayName = friend ? friend.name : 'A friend';
+      showActionPrompt(
+        'Friend Chat Invite',
+        `${displayName} wants to chat with you right now!`,
+        () => socket.emit('friend_chat_invite_response', { fromClientId: data.fromClientId, accepted: true }),
+        () => socket.emit('friend_chat_invite_response', { fromClientId: data.fromClientId, accepted: false })
+      );
+    });
+
+    socket.on('friend_invite_sent', () => {
+      alert('Chat invite sent! Waiting for your friend to accept.');
+    });
+
+    socket.on('friend_invite_error', (data) => {
+      alert((data && data.message) || 'Could not connect with friend.');
+    });
 
     socket.on('timer_sync', (data) => {
       if (!data || data.date !== getDhakaDateKey()) return;
@@ -1473,6 +1876,7 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (reminderModal.style.display === 'flex') hideReminderPopup();
+        else if (friendsModal.style.display === 'flex') friendsModal.style.display = 'none';
         else if (rulesModal.style.display === 'flex') rulesModal.style.display = 'none';
         else if (replyingTo) clearReplyTarget();
       }
@@ -1573,13 +1977,18 @@
       setChatEnabled(false);
     });
 
-    socket.on('matched', () => {
-      statusEl.textContent = 'Connected to Stranger';
+    socket.on('matched', (payload) => {
+      currentPartnerClientId = (payload && payload.partnerClientId) || null;
+      const known = currentPartnerClientId ? getFriendById(currentPartnerClientId) : null;
+      const label = known ? known.name : 'Stranger';
+      landing.style.display = 'none';
+      chat.style.display = 'flex';
+      statusEl.textContent = known ? `Connected to ${known.name}` : 'Connected to Stranger';
       messagesEl.innerHTML = '';
       clearTyping();
       clearReplyTarget();
       unseenIds = [];
-      addMsg('Connected! Say hi to a fellow BGC student 👋', 'system');
+      addMsg(known ? `Connected with your friend ${known.name} 👋` : 'Connected! Say hi to a fellow BGC student 👋', 'system');
       setChatEnabled(true);
       msgInput.focus();
     });
