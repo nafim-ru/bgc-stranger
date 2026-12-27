@@ -284,6 +284,23 @@
       box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
     }
 
+    .status-dot.in-chat {
+      background: #f59e0b;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.68);
+    }
+
+    .friend-status-tag {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: #fcd34d;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.32);
+      padding: 2px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
     .friend-name {
       font-size: 0.88rem;
       font-weight: 600;
@@ -1445,7 +1462,9 @@
       }
 
       for (const f of list) {
-        const isOnline = Boolean(friendStatusMap[f.id]);
+        const st = friendStatusMap[f.id] || 'offline';
+        const isOnline = st === 'online';
+        const isInChat = st === 'in_chat';
         const row = document.createElement('div');
         row.className = 'friend-item';
 
@@ -1453,8 +1472,8 @@
         info.className = 'friend-info';
 
         const dot = document.createElement('span');
-        dot.className = 'status-dot' + (isOnline ? ' online' : '');
-        dot.title = isOnline ? 'Online' : 'Offline';
+        dot.className = 'status-dot' + (isInChat ? ' in-chat' : (isOnline ? ' online' : ''));
+        dot.title = isInChat ? 'In Chat' : (isOnline ? 'Online' : 'Offline');
 
         const name = document.createElement('span');
         name.className = 'friend-name';
@@ -1462,6 +1481,12 @@
 
         info.appendChild(dot);
         info.appendChild(name);
+        if (isInChat) {
+          const tag = document.createElement('span');
+          tag.className = 'friend-status-tag';
+          tag.textContent = 'In Chat';
+          info.appendChild(tag);
+        }
 
         const actions = document.createElement('div');
         actions.className = 'friend-actions';
@@ -1536,7 +1561,7 @@
         list.push({ id: pendingFriendIdToName, name: entered });
       }
       saveFriends(list);
-      friendStatusMap[pendingFriendIdToName] = true;
+      friendStatusMap[pendingFriendIdToName] = isMatched && currentPartnerClientId === pendingFriendIdToName ? 'in_chat' : 'online';
       pendingFriendIdToName = null;
       nameFriendModal.style.display = 'none';
       updateAddFriendButton();
@@ -1806,7 +1831,8 @@
 
     socket.on('friend_status_changed', (data) => {
       if (!data || !data.clientId) return;
-      friendStatusMap[data.clientId] = Boolean(data.online);
+      const st = data.status || (data.online ? 'online' : 'offline');
+      friendStatusMap[data.clientId] = st;
       if (friendsModal.style.display === 'flex') renderFriendsList();
     });
 
