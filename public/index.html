@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content" />
   <title>BGC Stranger — Bakalia Government College</title>
   <meta name="google-site-verification" content="1Hh7KlVde4Qesh4TmuMsphBsixUGx42IMdxQsLhWXDw" />
   <link rel="icon" type="image/svg+xml" href="/logo.svg" />
@@ -31,10 +31,19 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
     body {
+      position: fixed;
+      inset: 0;
       background: var(--bg);
       color: var(--text);
-      min-height: 100dvh;
+      height: 100dvh;
       display: flex;
       justify-content: center;
       overflow: hidden;
@@ -46,7 +55,7 @@
     .app {
       width: 100%;
       max-width: 480px;
-      height: 100dvh;
+      height: var(--app-height, 100dvh);
       display: flex;
       flex-direction: column;
       background: var(--surface);
@@ -60,6 +69,7 @@
 
     /* Header */
     header {
+      flex-shrink: 0;
       padding: 14px 18px;
       display: flex;
       justify-content: space-between;
@@ -492,6 +502,7 @@
     }
 
     .chat-bar {
+      flex-shrink: 0;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -531,7 +542,10 @@
 
     #messages {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
       padding: 16px 14px;
       display: flex;
       flex-direction: column;
@@ -773,6 +787,7 @@
     }
 
     .composer {
+      flex-shrink: 0;
       display: flex;
       gap: 8px;
       padding: 10px 12px;
@@ -800,7 +815,7 @@
       border: 1px solid var(--border);
       background: #1e293b;
       color: #fff;
-      font-size: 0.92rem;
+      font-size: 16px;
       outline: none;
     }
 
@@ -2171,6 +2186,48 @@
       clearTimeout(typingTimeout);
       socket.emit('stop_typing');
     }
+
+
+    // Mobile virtual keyboard fix: lock app height to exact visible area above keyboard
+    (function setupMobileViewportFix() {
+      const appEl = document.querySelector('.app');
+      const syncViewport = () => {
+        const vv = window.visualViewport;
+        const h = vv ? vv.height : window.innerHeight;
+        const offsetTop = vv ? vv.offsetTop : 0;
+        document.documentElement.style.setProperty('--app-height', `${Math.round(h)}px`);
+        if (document.body) {
+          document.body.style.height = `${Math.round(h)}px`;
+          document.body.style.top = `${Math.round(offsetTop)}px`;
+        }
+        if (appEl) {
+          appEl.style.height = `${Math.round(h)}px`;
+        }
+        if (chat.style.display === 'flex' && document.activeElement === msgInput) {
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+      };
+
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncViewport);
+        window.visualViewport.addEventListener('scroll', syncViewport);
+      }
+      window.addEventListener('resize', syncViewport);
+      msgInput.addEventListener('focus', () => {
+        setTimeout(() => {
+          syncViewport();
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+          window.scrollTo(0, 0);
+        }, 180);
+      });
+      msgInput.addEventListener('blur', () => {
+        setTimeout(() => {
+          syncViewport();
+          window.scrollTo(0, 0);
+        }, 120);
+      });
+      syncViewport();
+    })();
 
     sendBtn.onclick = sendMessage;
     msgInput.addEventListener('keydown', (e) => {
