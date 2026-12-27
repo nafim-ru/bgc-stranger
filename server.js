@@ -77,9 +77,14 @@ const getPrimaryClientId = (socket) => {
   return socket.id;
 };
 
-const isClientOnline = (cid) => {
+const getClientStatus = (cid) => {
   const s = onlineByClientId.get(cid);
-  return Boolean(s && s.size > 0);
+  if (!s || s.size === 0) return 'offline';
+  for (const sid of s) {
+    const sock = io.sockets.sockets.get(sid);
+    if (sock && sock.connected && sock.partner) return 'in_chat';
+  }
+  return 'online';
 };
 
 const findOnlineSocketByClientId = (cid) => {
@@ -92,8 +97,9 @@ const findOnlineSocketByClientId = (cid) => {
   return null;
 };
 
-const broadcastFriendStatus = (cid, online) => {
-  io.emit('friend_status_changed', { clientId: cid, online });
+const broadcastFriendStatus = (cid) => {
+  if (!cid) return;
+  io.emit('friend_status_changed', { clientId: cid, status: getClientStatus(cid) });
 };
 
 const getOnlineCount = () => io.engine.clientsCount || 0;
@@ -118,6 +124,8 @@ const unpair = (socket, notifySelf = false) => {
     socket.partner = null;
     p.emit('partner_left');
     if (notifySelf) socket.emit('partner_left');
+    broadcastFriendStatus(socket.clientId);
+    broadcastFriendStatus(p.clientId);
     return true;
   }
   return false;
@@ -174,14 +182,14 @@ io.on('connection', (socket) => {
   if (!onlineByClientId.has(clientId)) onlineByClientId.set(clientId, new Set());
   const wasOnline = onlineByClientId.get(clientId).size > 0;
   onlineByClientId.get(clientId).add(socket.id);
-  if (!wasOnline) broadcastFriendStatus(clientId, true);
+  if (!wasOnline) broadcastFriendStatus(clientId);
 
   socket.on('check_friends_status', (ids) => {
     if (!Array.isArray(ids)) return;
     const statusMap = {};
     for (const id of ids.slice(0, 100)) {
       if (typeof id === 'string' && id.length <= 64) {
-        statusMap[id] = isClientOnline(id);
+        statusMap[id] = getClientStatus(id);
       }
     }
     socket.emit('friends_status', statusMap);
@@ -241,6 +249,8 @@ io.on('connection', (socket) => {
     sender.partner = socket;
     socket.emit('matched', { partnerClientId: sender.clientId, isFriendChat: true });
     sender.emit('matched', { partnerClientId: socket.clientId, isFriendChat: true });
+    broadcastFriendStatus(socket.clientId);
+    broadcastFriendStatus(sender.clientId);
   });
 
 
@@ -254,6 +264,8 @@ io.on('connection', (socket) => {
       p.partner = socket;
       socket.emit('matched', { partnerClientId: p.clientId, isFriendChat: false });
       p.emit('matched', { partnerClientId: socket.clientId, isFriendChat: false });
+      broadcastFriendStatus(socket.clientId);
+      broadcastFriendStatus(p.clientId);
     } else {
       waitingUser = socket;
       socket.emit('waiting');
@@ -355,7 +367,7 @@ io.on('connection', (socket) => {
       set.delete(socket.id);
       if (set.size === 0) {
         onlineByClientId.delete(socket.clientId);
-        broadcastFriendStatus(socket.clientId, false);
+        broadcastFriendStatus(socket.clientId);
       }
     }
     recentLogs.delete(socket.id);
